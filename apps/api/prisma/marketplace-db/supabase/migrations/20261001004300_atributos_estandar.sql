@@ -118,8 +118,9 @@ end $$;
 select pg_temp.atributo(nombre, tipo::public.tipo_atributo, unidad, filtrable, opciones)
 from (values
   ('Talle', 'lista', null, true,
-    array['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '2', '4', '6', '8', '10', '12', '14', '16']
-      || array(select g::text from generate_series(17, 46) g)),
+    -- Ropa (remeras): letras S–XXXXXL y números 1–16. Calzado: 17–46.
+    array['S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'XXXXL', 'XXXXXL']
+      || array(select g::text from generate_series(1, 46) g)),
   ('Color', 'lista', null, true, array['Negro', 'Blanco', 'Gris', 'Beige', 'Marrón', 'Rojo', 'Bordó', 'Rosa',
     'Violeta', 'Azul', 'Celeste', 'Verde', 'Amarillo', 'Naranja', 'Dorado', 'Plateado', 'Multicolor', 'Transparente']),
   ('Memoria', 'lista', 'GB', true, array['16', '32', '64', '128', '256', '512', '1024']),
@@ -209,7 +210,7 @@ from (values
 -- o color los conservan, para que esos productos se sigan pudiendo editar.
 -- ----------------------------------------------------------------------------
 select pg_temp.variante('Indumentaria y calzado', s, array['Talle', 'Color'])
-from unnest(array['Ropa de mujer', 'Ropa de hombre', 'Ropa infantil', 'Ropa deportiva', 'Calzado',
+from unnest(array['Ropa de mujer', 'Ropa de hombre', 'Ropa unisex', 'Ropa infantil', 'Ropa deportiva', 'Calzado',
   'Calzado infantil', 'Calzado de temporada', 'Calzado de mujer', 'Calzado de hombre', 'Lencería', 'Ropa interior',
   'Abrigos', 'Uniformes y ropa de trabajo']) s;
 

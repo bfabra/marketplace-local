@@ -1,6 +1,6 @@
 # Cambios de maqueta · inventario vs `apps/web`
 
-Última validación: **2026-11-22** (carpeta actualizada + chequeo de integridad).
+Última validación: **2026-12-01** (prestigio de tienda + reseñas de producto).
 
 Comparación del working tree de `docs/diseno` contra **`apps/web`**.
 
@@ -10,16 +10,15 @@ Comparación del working tree de `docs/diseno` contra **`apps/web`**.
 |---------|-----------|
 | Tokens marca (`css/tokens.css`) | OK — Manrope, `#09305f`, `#fd6910` |
 | `index.html` carga `reviews.js` + páginas vigentes | OK |
+| Prestigio tienda (badge) | OK — público en cards / `#store` / producto “Vendido por” / panel |
+| Valorar comercio | OK — UI con **compra verificada** (entregado/retirado); form disabled sin backend |
+| Comentar producto | OK — sección siempre visible; publicar solo con compra de **ese** producto |
+| Contrato | OK — `types/review.ts` (1 por producto, 1 por tienda, sin autovaloración) |
 | Auth de referencia | OK — usar `js/pages/auth.js` (siguen en disco `login.js` / `register.js` = legacy) |
 | Panel comerciante | OK — `js/pages/merchant.js` monolítico |
-| **Rotura al actualizar** | La actualización **había borrado** `AGENTS.md`, `LEGACY.md`, `public/brand/logos/*` y `public/images/banner.jpg` → maqueta sin logos ni hero |
-| **Reparación** | Restaurados desde Git: `AGENTS.md`, `LEGACY.md`, logos y `banner.jpg` |
-| Opcional aún borrado | `Leemeee.txt`, `Mapa de Navegación.txt` (no bloquean la maqueta) |
-| `README.md` | Corregido: app = `apps/web` (antes decía `frontend/`) |
+| Reglas documentadas | OK — `AGENTS.md` §3.6 |
 
 **Importante:** al reemplazar `docs/diseno` desde un zip/export, **no pises** `public/brand/`, `public/images/`, `AGENTS.md` ni `LEGACY.md` (o volvé a copiarlos desde el repo).
-
-Diff aproximado de UX nueva: **~+2000 / −620** en JS/CSS + `reviews.js` / `serve.js`.
 
 ---
 
@@ -39,7 +38,7 @@ Fuente: `css/tokens.css` + `AGENTS.md`.
 
 | # | Área (maqueta) | Qué cambió | Estado en `apps/web` | Acción |
 |---|----------------|------------|----------------------|--------|
-| 1 | **Reseñas** `js/components/reviews.js` **NUEVO** | Badge reputación tienda; opiniones en producto; modal valorar (UI off hasta pedidos) | `Rating` solo con datos; **sin** API de reseñas | **Diferir backend**. Portar **UI vacía** (“sin reseñas” / “Sin valoraciones”) si querés paridad |
+| 1 | **Reseñas** `js/components/reviews.js` | Badge prestigio (público); opinar producto + valorar tienda **solo con compra verificada** (entregado/retirado) | Badge empty en ventas; ticket Mis compras con CTAs disabled; **sin** API | Portar UI vacía. Backend: exigir pedido entregado/retirado (§3.6) |
 | 2 | **Merchant** `merchant.js` (~+870) | Tab suscripción; **inbox chat**; Reputation; stock; carga masiva más visible | Rutas vendor OK (`plan`, productos, lote, equipo…). **Sin** chat | **Alinear UX** plan/productos/carga masiva. **Diferir chat** |
 | 3 | **Checkout** `checkout.js` | Stepper 1→2→3; form SJ; MP multi-tienda | `/checkout` + `CheckoutSteps`; envío = **1 costo/dirección** | **Paridad visual**; no copiar tarifa × tienda demo |
 | 4 | **Producto** `product.js` | `Reviews` + badge en “Vendido por” | Modal con Comprar ahora + favorito | Portar sección reseñas vacía + badge |
@@ -59,19 +58,18 @@ Fuente: `css/tokens.css` + `AGENTS.md`.
 |-------|---------------------------|------------------------------|
 | Nombre | ✔ obligatorio | ✔ |
 | CUIT | ✔ | ✔ |
-| Razón social | — | ✔ opcional (**extra en app**) |
-| Teléfonos (país/tipo/nº + prefijo, máx. 3) | ✔ cabecera simétrica + grilla 140/100/1fr | ✔ (`TelefonosTienda`) |
-| Correo comercio | — | ✔ opcional (**extra en app**) |
+| Razón social / correo | — | — (sacados del alta) |
+| Teléfonos (país/tipo/nº + prefijo, máx. 3) | ✔ | ✔ (`TelefonosTienda`) |
 | Rubro / subrubro | ✔ / opcional | ✔ |
 | Especialidades | — | ✔ chips (**extra en app**) |
 | Descripción | ✔ (máx. 240) | ✔ (máx. 500) |
 | **Provincia** | ✔ select fijo SJ | ✔ (`TerritorioTienda`) |
 | **Departamento** | ✔ **obligatorio** | ✔ (`TerritorioTienda` → `localidad_id`) |
-| Localidad / villa | ✔ (demo en maqueta) | ✔ texto libre → se guarda en `direccion` |
+| Localidad / villa / zona | ✔ | ✔ desplegable obligatorio (`san-juan-territorio`) |
 | Calle y mapa | ✔ mapa demo + import Maps | ✔ mapa soft + Google si hay API key |
 | Logo | ✔ | ✔ |
 
-**Conclusión:** la maqueta pide **más pasos de territorio** (Provincia + Departamento + Localidad). La app pide **más datos comerciales** (razón social, email, especialidades) pero aplana el domicilio a una sola localidad. El modal rápido del panel (`ModalRegistrarTienda`) es aún más corto (sin razón social / email / especialidades / mapa).
+**Conclusión:** territorio alineado (Provincia + Departamento + Localidad/zona). Especialidades siguen como extra de la app.
 
 ---
 

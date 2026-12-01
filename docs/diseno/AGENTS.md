@@ -75,6 +75,28 @@ Decisión (open point de `Leemeee.txt`):
 - CTA visible en: menú de usuario (clientes), sidebar de Mi cuenta, pie “Sumá tu comercio”, y pantalla de éxito de registro (opción secundaria).
 - Destino: `/vendor/nueva-tienda`.
 
+### 3.6. Prestigio de tienda y reseñas de producto (obligatorio)
+Fuente: `js/components/reviews.js`, `types/review.ts`, fichas `#store` / `#product` / `#profile` (ticket).
+
+| Qué | Quién lo ve | Quién puede escribir |
+|-----|-------------|----------------------|
+| **Prestigio de la tienda** (badge estrellas + promedio) | Público (cards, ficha tienda, “Vendido por”, panel) | — |
+| **Valorar atención del comercio** (1–5 + comentario opcional) | — | Solo quien **compró a esa tienda** y el pedido está **entregado o retirado** |
+| **Opinar / comentar un producto** (estrellas + texto; fotos/video opcionales) | Público (listado de reseñas) | Solo quien **compró ese producto** y el pedido está **entregado o retirado** |
+
+Reglas adicionales (contrato `types/review.ts`):
+1. **1 valoración por comercio** y **1 reseña por producto** (editables).
+2. Badge “Compra verificada” en cada reseña publicada.
+3. **Prohibida la autovaloración** (dueño o equipo de la misma tienda).
+4. Sin compra verificada: el formulario se muestra **deshabilitado** con el aviso (no se oculta la sección).
+5. En la app real todavía no hay API/tablas: UI vacía o botones “Próximamente”; al implementar backend, estas reglas son no negociables.
+
+### 3.7. Límites de planes (productos / empleados)
+- Los límites viven en `planes.max_productos` y `planes.max_empleados` (null = ilimitado).
+- Valor inicial del **Plan Gratuito**: **25 productos** publicados por tienda.
+- **Parametrizable**: el superadmin los cambia en **Admin → Suscripciones → Planes** (sin redeploy). Bajar un límite pausa al instante lo que sobra.
+- La maqueta (`merchant.js`) muestra los mismos números de referencia; la app lee siempre el valor de la base.
+
 ---
 
 ## 4. Recursos Oficiales de Marca (Catálogo de Logotipos SVG)

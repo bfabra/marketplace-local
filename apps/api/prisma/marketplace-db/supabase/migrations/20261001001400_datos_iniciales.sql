@@ -26,7 +26,7 @@ where p.slug = 'san-juan';
 
 -- Planes acordados. PENDIENTE: precios del Plan 1 y del Plan 2 (hoy en 0).
 insert into public.planes (nombre, precio_mensual, max_productos, max_empleados, es_gratis, orden) values
-  ('Gratis', 0, 10,   0,    true,  1),
+  ('Gratis', 0, 25,   0,    true,  1),
   ('Plan 1', 0, 100,  3,    false, 2),
   ('Plan 2', 0, null, null, false, 3);
 

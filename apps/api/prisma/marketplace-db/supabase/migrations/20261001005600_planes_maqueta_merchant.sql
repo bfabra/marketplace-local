@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Alinea los planes comerciales con #merchant-panel → Suscripción y Planes
 -- (docs/diseno/js/pages/merchant.js / store.js):
---   Plan Gratuito $0 · 1 tienda · 3 productos
+--   Plan Gratuito $0 · 1 tienda · 25 productos (ajustable por superadmin)
 --   Plan Estándar $10.000 / 31 días · 100 productos
 --   Plan Pro Ilimitado $20.000 / 31 días · productos ilimitados
 -- ============================================================================
@@ -9,7 +9,7 @@
 update public.planes
 set nombre = 'Plan Gratuito',
     precio_mensual = 0,
-    max_productos = 3,
+    max_productos = 25,
     max_empleados = 0
 where es_gratis
    or nombre in ('Starter', 'Gratis');

@@ -744,7 +744,7 @@
     renderSubscriptionTab(stores) {
       const currentPlanKey = window.Store.state.merchantPlan || 'standard';
       const plans = {
-        free: { id: 'free', name: 'Plan Gratuito', price: 0, maxStores: 1, maxProducts: 3 },
+        free: { id: 'free', name: 'Plan Gratuito', price: 0, maxStores: 1, maxProducts: 25 },
         standard: { id: 'standard', name: 'Plan Estándar', price: 10000, maxStores: Infinity, maxProducts: 100 },
         pro: { id: 'pro', name: 'Plan Pro Ilimitado', price: 20000, maxStores: Infinity, maxProducts: Infinity }
       };
@@ -805,7 +805,7 @@
                   <div style="font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 12px;">$0 <span style="font-size: 12px; font-weight: 600; color: #64748b;">/ permanente</span></div>
                   <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #475569; display: flex; flex-direction: column; gap: 6px;">
                     <li>1 Tienda en San Juan</li>
-                    <li>Hasta 3 productos en total</li>
+                    <li>Hasta 25 productos en total</li>
                     <li>Soporte estándar</li>
                   </ul>
                 </div>
