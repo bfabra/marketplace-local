@@ -31,15 +31,31 @@ export function parseReferenciaPlan(ref: string): { userId: string; tiendaId: st
   return { userId, tiendaId, planId };
 }
 
-function origenApi(): string {
-  if (env.MP_REDIRECT_URI) {
+/**
+ * Origen HTTPS del API para notification_url.
+ * Nunca devolvemos localhost en production (MP suele romper el checkout).
+ */
+function origenApi(): string | null {
+  const candidatos: Array<string | undefined> = [
+    env.API_PUBLIC_ORIGIN,
+    env.MP_REDIRECT_URI,
+    process.env.RENDER_EXTERNAL_URL,
+    // Con rewrite Vercel→Render, el webhook puede llegar por la URL de la web.
+    env.NODE_ENV === 'production' ? env.WEB_ORIGIN : undefined,
+  ];
+  for (const raw of candidatos) {
+    if (!raw?.trim()) continue;
     try {
-      return new URL(env.MP_REDIRECT_URI).origin;
+      const u = new URL(raw.trim());
+      if (u.protocol === 'https:' || (u.protocol === 'http:' && env.NODE_ENV !== 'production')) {
+        return u.origin;
+      }
     } catch {
-      /* ignore */
+      /* siguiente */
     }
   }
-  return `http://localhost:${env.PORT}`;
+  if (env.NODE_ENV !== 'production') return `http://localhost:${env.PORT}`;
+  return null;
 }
 
 function tokenPlataforma(): string {
@@ -170,10 +186,10 @@ export async function crearPreferenciaPedido(pedidoId: string): Promise<{ init_p
 
   const token = await tokenCobrador(pedido.tienda_ids.map(String));
   const web = env.WEB_ORIGIN.replace(/\/$/, '');
-  const api = origenApi().replace(/\/$/, '');
+  const api = origenApi()?.replace(/\/$/, '') ?? null;
   const vuelta = `${web}/mis-compras/${pedido.id}`;
 
-  const body = {
+  const body: Record<string, unknown> = {
     items: [
       {
         id: pedido.id,
@@ -184,7 +200,6 @@ export async function crearPreferenciaPedido(pedidoId: string): Promise<{ init_p
       },
     ],
     external_reference: pedido.id,
-    notification_url: `${api}/api/webhooks/mercadopago`,
     back_urls: {
       success: `${vuelta}?pago=aprobado`,
       pending: `${vuelta}?pago=pendiente`,
@@ -193,6 +208,8 @@ export async function crearPreferenciaPedido(pedidoId: string): Promise<{ init_p
     auto_return: 'approved' as const,
     statement_descriptor: 'COMPRALOCAL',
   };
+  if (api) body.notification_url = `${api}/api/webhooks/mercadopago`;
+  else console.warn('[mp] sin origen API público: Preference sin notification_url');
 
   return postPreference(token, body);
 }
@@ -213,10 +230,10 @@ export async function crearPreferenciaPlan(input: {
 
   const token = tokenPlataforma();
   const web = env.WEB_ORIGIN.replace(/\/$/, '');
-  const api = origenApi().replace(/\/$/, '');
+  const api = origenApi()?.replace(/\/$/, '') ?? null;
   const vuelta = `${web}/vendor/tiendas/${input.tiendaId}/plan`;
 
-  const body = {
+  const body: Record<string, unknown> = {
     items: [
       {
         id: input.planId,
@@ -227,7 +244,6 @@ export async function crearPreferenciaPlan(input: {
       },
     ],
     external_reference: `${PREF_PLAN}${input.userId}:${input.tiendaId}:${input.planId}`,
-    notification_url: `${api}/api/webhooks/mercadopago`,
     back_urls: {
       success: `${vuelta}?pago=aprobado`,
       pending: `${vuelta}?pago=pendiente`,
@@ -236,6 +252,8 @@ export async function crearPreferenciaPlan(input: {
     auto_return: 'approved' as const,
     statement_descriptor: 'COMPRALOCAL',
   };
+  if (api) body.notification_url = `${api}/api/webhooks/mercadopago`;
+  else console.warn('[mp] sin origen API público: Preference sin notification_url');
 
   return postPreference(token, body);
 }
@@ -266,11 +284,18 @@ async function postPreference(
       502
     );
   }
-  // Credenciales de prueba + init_point de prod → error MP "una de las partes es de prueba".
+  // Credenciales nuevas (APP_USR prueba): suele funcionar mejor init_point + comprador de prueba.
+  // MP_SANDBOX=true fuerza sandbox_init_point si MP lo devuelve.
   const sandboxFlag = /^(1|true|yes)$/i.test(env.MP_SANDBOX ?? '');
   const usarSandbox =
     Boolean(data.sandbox_init_point) && (sandboxFlag || env.NODE_ENV !== 'production');
   const url = usarSandbox ? data.sandbox_init_point! : data.init_point;
+  console.info('[mp] preference ok', {
+    sandbox: usarSandbox,
+    moneda: (body.items as { currency_id?: string }[] | undefined)?.[0]?.currency_id,
+    notification: Boolean(body.notification_url),
+    url: url.slice(0, 80),
+  });
   return { init_point: url, sandbox_init_point: data.sandbox_init_point };
 }
 

@@ -82,9 +82,29 @@ const envSchema = z
     MP_CURRENCY: opcional,
     /**
      * Si es "true"/"1", usa sandbox_init_point aunque NODE_ENV=production.
-     * Obligatorio en Render cuando el Access Token es de **prueba**.
+     * Con credenciales nuevas (APP_USR de prueba) a veces conviene dejarlo apagado
+     * y pagar con comprador de prueba + init_point.
      */
     MP_SANDBOX: opcional,
+    /**
+     * Origen público del API (https://….onrender.com), sin path.
+     * Sirve para notification_url del webhook. En Render también se usa RENDER_EXTERNAL_URL.
+     */
+    API_PUBLIC_ORIGIN: opcional,
+  })
+  .superRefine((v, ctx) => {
+    if (v.API_PUBLIC_ORIGIN) {
+      try {
+        const u = new URL(v.API_PUBLIC_ORIGIN);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('bad');
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'API_PUBLIC_ORIGIN debe ser una URL http(s) sin path (ej. https://tu-api.onrender.com)',
+          path: ['API_PUBLIC_ORIGIN'],
+        });
+      }
+    }
   })
   .superRefine((v, ctx) => {
     const url = v.SUPABASE_URL;
