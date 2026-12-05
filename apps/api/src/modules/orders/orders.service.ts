@@ -3,6 +3,7 @@ import { ejecutar, llamar, prisma, withUser } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../common/errors/app-error.js';
 import { urlImagen } from '../../common/utils/images.js';
+import { crearPreferenciaPedido, mpPagosConfigurado } from '../mercadopago/mp-payments.js';
 import { AddressInput, CreateOrderInput } from './orders.schema.js';
 
 interface Checkout {
@@ -38,7 +39,11 @@ export class OrdersService {
       ...t,
       items: t.items.map((i) => ({ ...i, imagen: i.imagen && urlImagen(i.imagen) })),
     }));
-    return { ...datos, carrito: { ...datos.carrito, tiendas }, pagoSimulado: env.NODE_ENV !== 'production' };
+    return {
+      ...datos,
+      carrito: { ...datos.carrito, tiendas },
+      pagoSimulado: !mpPagosConfigurado() && env.NODE_ENV !== 'production',
+    };
   }
 
   /** Arma el pedido con el carrito, reserva el stock y devuelve a dónde ir a pagar. */
@@ -49,13 +54,33 @@ export class OrdersService {
         Prisma.sql`select pkg_compras.crear_pedido(${data.direccion_id ?? null}::uuid, ${data.tiendas_retiro}::uuid[]) as r`
       )
     );
-    return { id, pago: OrdersService.paymentUrl(id) };
+    const pago = await OrdersService.urlDePago(id);
+    return { id, pago };
   }
 
-  // En producción acá se crea la preferencia de Mercado Pago y se devuelve su init_point.
-  private static paymentUrl(id: string) {
-    if (env.NODE_ENV === 'production') throw new AppError('El pago con Mercado Pago todavía no está disponible', 501);
-    return `/pago-simulado/${id}`;
+  /** Reintenta / obtiene de nuevo la URL de pago de un pedido pendiente. */
+  static async paymentLink(userId: string, id: string) {
+    await OrdersService.detail(userId, id); // valida que sea del comprador
+    return { id, pago: await OrdersService.urlDePago(id) };
+  }
+
+  /**
+   * Preference de Mercado Pago → init_point.
+   * Sin credenciales MP, en desarrollo cae a /pago-simulado; en producción 501/503.
+   */
+  private static async urlDePago(id: string) {
+    try {
+      const { init_point } = await crearPreferenciaPedido(id);
+      return init_point;
+    } catch (e) {
+      const sinMp =
+        e instanceof AppError && (e.statusCode === 503 || /MP_ACCESS_TOKEN|no está configurado/i.test(e.message));
+      if (env.NODE_ENV !== 'production' && sinMp) {
+        return `/pago-simulado/${id}`;
+      }
+      if (e instanceof AppError) throw e;
+      throw new AppError('El pago con Mercado Pago todavía no está disponible', 501);
+    }
   }
 
   static list(userId: string) {

@@ -66,13 +66,16 @@ router.delete(
   responder((req) => StoresService.changeImage(req.user!.id, req.params.id, req.params.tipo as TipoImagen))
 );
 router.post('/:id/mercadopago/prueba', StoresController.linkTestMercadoPago);
+router.get('/:id/mercadopago/oauth', StoresController.startMercadoPagoOAuth);
 router.get('/:id/seguidores', responder((req) => StoresService.followers(req.user!.id, req.params.id)));
 router.get('/:id/favoritos', responder((req) => StoresService.favoritedProducts(req.user!.id, req.params.id)));
 router.get('/:id/planes', responder((req) => StoresService.plans(req.user!.id, req.params.id)));
 router.post(
   '/:id/plan',
   validate(changePlanSchema),
-  responder((req) => StoresService.changePlan(req.user!.id, req.params.id, req.body.plan_id))
+  responder((req) =>
+    StoresService.changePlan(req.user!.id, req.params.id, req.body.plan_id, req.body.metodo ?? 'mercadopago')
+  )
 );
 
 export default router;

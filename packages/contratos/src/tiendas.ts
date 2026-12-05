@@ -57,7 +57,11 @@ export const detalleTienda = z.object({
 export type DetalleTienda = z.infer<typeof detalleTienda>;
 
 /** Lo que responde la API: el detalle más lo que depende del entorno. */
-export const tienda = detalleTienda.extend({ mpPruebaDisponible: z.boolean() });
+export const tienda = detalleTienda.extend({
+  mpPruebaDisponible: z.boolean(),
+  /** true si el servidor tiene MP_CLIENT_ID / SECRET / REDIRECT_URI. */
+  mpOAuthDisponible: z.boolean(),
+});
 export type Tienda = z.infer<typeof tienda>;
 
 /** pkg_catalogo.tiendas() y tarjetas de tienda de la portada. */

@@ -148,7 +148,7 @@ export default function MyOrdersPage() {
                     <div className="cuenta-ticket-acciones">
                       <strong className="cuenta-ticket-total">{formatPrice(p.total)}</strong>
                       {p.estado_pago === 'pendiente' && (
-                        <Link href={`/pago-simulado/${p.id}`} className="market-primary-button">
+                        <Link href={`/mis-compras/${p.id}`} className="market-primary-button">
                           Pagar
                         </Link>
                       )}

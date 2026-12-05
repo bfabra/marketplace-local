@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ApiError, api, type Direccion, type Tienda } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
 import { verTelefono } from '@/lib/telefonos';
@@ -56,10 +56,12 @@ const MENSAJE_APROBACION: Record<string, string> = {
 export default function StorePanelPage({ params }: { params: { id: string } }) {
   const { user, refresh } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [tienda, setTienda] = useState<Tienda | null>(null);
   const [fichas, setFichas] = useState<Record<string, Tienda>>({});
   const [direccionPersonal, setDireccionPersonal] = useState<Direccion | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [avisoMp, setAvisoMp] = useState<string | null>(null);
   const [vinculando, setVinculando] = useState(false);
   const [modalTiendaAbierto, setModalTiendaAbierto] = useState(false);
   const [modalPerfilAbierto, setModalPerfilAbierto] = useState(false);
@@ -79,6 +81,18 @@ export default function StorePanelPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    const mp = searchParams.get('mp');
+    if (!mp) return;
+    if (mp === 'ok') {
+      setAvisoMp('Mercado Pago quedó vinculado correctamente.');
+      cargar();
+    } else if (mp === 'error') {
+      setError(searchParams.get('motivo') || 'No pudimos vincular Mercado Pago.');
+    }
+    router.replace(`/vendor/tiendas/${params.id}`, { scroll: false });
+  }, [searchParams, params.id, router, cargar]);
 
   useEffect(() => {
     let vivo = true;
@@ -149,11 +163,25 @@ async function eliminarSucursal(id: string, nombre: string) {
   async function vincularPrueba() {
     setVinculando(true);
     setError(null);
+    setAvisoMp(null);
     try {
       setTienda(await api<Tienda>(`/stores/${params.id}/mercadopago/prueba`, { method: 'POST' }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Error inesperado');
     } finally {
+      setVinculando(false);
+    }
+  }
+
+  async function vincularOAuth() {
+    setVinculando(true);
+    setError(null);
+    setAvisoMp(null);
+    try {
+      const { url } = await api<{ url: string }>(`/stores/${params.id}/mercadopago/oauth`);
+      window.location.href = url;
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Error inesperado');
       setVinculando(false);
     }
   }
@@ -179,6 +207,8 @@ async function eliminarSucursal(id: string, nombre: string) {
 
   return (
     <div className="mp-perfil">
+      {avisoMp && <Alert>{avisoMp}</Alert>}
+      {error && tienda && <Alert>{error}</Alert>}
       <section className="mp-panel-perfil">
         <div className="mp-panel-perfil-cabecera">
           <div>
@@ -415,18 +445,31 @@ async function eliminarSucursal(id: string, nombre: string) {
                 <p className="muted">
                   Cuenta vinculada{tienda.mercadoPago.esPrueba ? ' (de prueba, solo para desarrollo)' : ''}.
                 </p>
+              ) : tienda.esDuenio && tienda.mpOAuthDisponible ? (
+                <>
+                  <p className="muted">
+                    Es donde vas a cobrar tus ventas. Te llevamos a Mercado Pago para autorizar CompraLocal.
+                  </p>
+                  <button className="btn btn-secondary" onClick={vincularOAuth} disabled={vinculando}>
+                    {vinculando ? 'Abriendo Mercado Pago…' : 'Conectar Mercado Pago'}
+                  </button>
+                </>
               ) : tienda.esDuenio && tienda.mpPruebaDisponible ? (
                 <>
                   <p className="muted">
-                    Es donde vas a cobrar tus ventas. En desarrollo se simula con una cuenta de prueba;
-                    en producción acá va la conexión real con Mercado Pago.
+                    Todavía no hay OAuth configurado. En desarrollo podés simular la vinculación con una
+                    cuenta de prueba (ver <code>docs/MERCADO_PAGO.md</code>).
                   </p>
                   <button className="btn btn-secondary" onClick={vincularPrueba} disabled={vinculando}>
                     {vinculando ? 'Vinculando…' : 'Vincular cuenta de prueba'}
                   </button>
                 </>
               ) : (
-                <p className="muted">El dueño de la tienda tiene que vincular su cuenta.</p>
+                <p className="muted">
+                  {tienda.esDuenio
+                    ? 'Pedile al equipo que configure Mercado Pago (variables MP_*) en el servidor.'
+                    : 'El dueño de la tienda tiene que vincular su cuenta.'}
+                </p>
               )}
             </Paso>
             <Paso hecho={false} numero={4} titulo="Aprobación de Tu Comercio Local">

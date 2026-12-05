@@ -39,3 +39,4 @@ En la app: `apps/web/src/app/layout.tsx` (Manrope) + `apps/web/src/app/globals.c
 - Cuenta cliente: `CuentaShell` — no ampliar `cuenta-nav.tsx` (legacy).
 - Prestigio / reseñas: el badge de tienda es público; **valorar tienda** o **comentar producto** solo con compra verificada (pedido entregado o retirado). Ver `docs/diseno/AGENTS.md` §3.6.
 - Plan Gratuito: **25 productos** por defecto; el superadmin lo cambia en Admin → Suscripciones → Planes (`max_productos`).
+- Mercado Pago: guía en [`docs/MERCADO_PAGO.md`](docs/MERCADO_PAGO.md) (OAuth de tienda = Fase 1).

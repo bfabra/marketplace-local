@@ -7,6 +7,14 @@ import { AppError } from '../../common/errors/app-error.js';
 import { conContrato } from '../../common/utils/contrato.js';
 import { borrarImagen, conUrlPerfil, guardarImagen, urlImagen } from '../../common/utils/images.js';
 import { slugify } from '../../common/utils/slug.js';
+import { cifrarSecreto } from '../../common/utils/crypto-secreto.js';
+import {
+  firmarEstadoOAuth,
+  mpOAuthConfigurado,
+  type TokenMp,
+  urlAutorizacion,
+} from '../mercadopago/mp-oauth.js';
+import { crearPreferenciaPlan, mpPagosConfigurado } from '../mercadopago/mp-payments.js';
 import { CreateStoreInput, UpdateStoreInput } from './stores.schema.js';
 
 const NO_ENCONTRADA = 'No encontramos esa tienda o no tenés acceso a ella';
@@ -56,7 +64,42 @@ export class StoresService {
     return {
       ...conUrlPerfil(conContrato(detalleTienda, 'pkg_tiendas.detalle', tienda)),
       mpPruebaDisponible: env.NODE_ENV !== 'production',
+      mpOAuthDisponible: mpOAuthConfigurado(),
     };
+  }
+
+  /**
+   * Arma la URL de autorización OAuth de Mercado Pago para el dueño de la tienda.
+   * El browser va a MP y vuelve al callback del API.
+   */
+  static async iniciarOAuthMp(userId: string, storeId: string) {
+    if (!mpOAuthConfigurado()) {
+      throw new AppError('Mercado Pago OAuth no está configurado. Pedile al equipo las variables MP_*.', 503);
+    }
+    const tienda = await StoresService.detail(userId, storeId);
+    if (!tienda.esDuenio) {
+      throw new AppError('Solo el dueño puede vincular Mercado Pago', 403);
+    }
+    const state = firmarEstadoOAuth(storeId, userId);
+    return { url: urlAutorizacion(state) };
+  }
+
+  /** Guarda tokens reales (ya cifrados) tras el callback OAuth. */
+  static async guardarVinculoMp(userId: string, storeId: string, tokens: TokenMp) {
+    const access = cifrarSecreto(tokens.access_token);
+    const refresh = cifrarSecreto(tokens.refresh_token);
+    const expira = new Date(Date.now() + Math.max(60, Number(tokens.expires_in) || 0) * 1000);
+    await ejecutar(
+      prisma,
+      Prisma.sql`select pkg_tiendas.vincular_mp(
+        ${userId}::uuid,
+        ${storeId}::uuid,
+        ${String(tokens.user_id)},
+        ${access},
+        ${refresh},
+        ${expira}::timestamptz
+      )`
+    );
   }
 
   /** Cambia la portada o el logo (sin archivo, la quita) y borra el archivo anterior. */
@@ -130,20 +173,59 @@ export class StoresService {
   }
 
   /**
-   * Los planes sin precio se activan al instante. Los pagos se cobran con Mercado Pago:
-   * en desarrollo el pago se simula aprobado; en producción falta la integración real.
+   * Plan gratis → activa al instante.
+   * Plan pago + Mercado Pago → Preference; el webhook llama `cambiar_plan`.
+   * Transferencia / sin MP en desarrollo → simula pago aprobado.
    */
-  static async changePlan(userId: string, storeId: string, planId: string) {
-    const { planes } = await StoresService.plans(userId, storeId) as { planes: { id: string; precio_mensual: number }[] };
+  static async changePlan(
+    userId: string,
+    storeId: string,
+    planId: string,
+    metodo: 'mercadopago' | 'transferencia' = 'mercadopago'
+  ) {
+    const { planes } = (await StoresService.plans(userId, storeId)) as {
+      planes: { id: string; precio_mensual: number; nombre: string }[];
+    };
     const plan = planes.find((p) => p.id === planId);
     if (!plan) throw new AppError('Ese plan no está disponible', 404);
 
-    let pagoMp: string | null = null;
-    if (plan.precio_mensual > 0) {
-      if (env.NODE_ENV === 'production') throw new AppError('El pago de planes todavía no está disponible', 501);
-      pagoMp = `${MP_PRUEBA}${randomUUID()}`;
+    if (!(plan.precio_mensual > 0)) {
+      await ejecutar(
+        prisma,
+        Prisma.sql`select pkg_tiendas.cambiar_plan(${userId}::uuid, ${storeId}::uuid, ${planId}::uuid, ${null})`
+      );
+      return StoresService.detail(userId, storeId);
     }
 
+    // Transferencia: solo comprobante simulado en desarrollo.
+    if (metodo === 'transferencia') {
+      if (env.NODE_ENV === 'production') {
+        throw new AppError('La transferencia bancaria todavía no está disponible. Pagá con Mercado Pago.', 501);
+      }
+      const pagoMp = `${MP_PRUEBA}${randomUUID()}`;
+      await ejecutar(
+        prisma,
+        Prisma.sql`select pkg_tiendas.cambiar_plan(${userId}::uuid, ${storeId}::uuid, ${planId}::uuid, ${pagoMp})`
+      );
+      return StoresService.detail(userId, storeId);
+    }
+
+    if (mpPagosConfigurado()) {
+      const { init_point } = await crearPreferenciaPlan({
+        userId,
+        tiendaId: storeId,
+        planId,
+        planNombre: plan.nombre,
+        monto: plan.precio_mensual,
+      });
+      return { pago: init_point };
+    }
+
+    if (env.NODE_ENV === 'production') {
+      throw new AppError('El pago de planes con Mercado Pago todavía no está disponible', 501);
+    }
+
+    const pagoMp = `${MP_PRUEBA}${randomUUID()}`;
     await ejecutar(
       prisma,
       Prisma.sql`select pkg_tiendas.cambiar_plan(${userId}::uuid, ${storeId}::uuid, ${planId}::uuid, ${pagoMp})`

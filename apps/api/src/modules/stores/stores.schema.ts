@@ -100,7 +100,11 @@ export const googleMapsSchema = z.object({
 });
 
 export const changePlanSchema = z.object({
-  body: z.object({ plan_id: z.string().uuid('Elegí un plan') }),
+  body: z.object({
+    plan_id: z.string().uuid('Elegí un plan'),
+    /** mercadopago = Preference real; transferencia = solo desarrollo (comprobante simulado). */
+    metodo: z.enum(['mercadopago', 'transferencia']).optional(),
+  }),
 });
 
 export type CreateStoreInput = z.infer<typeof datosTienda>;

@@ -16,6 +16,10 @@ ordersRoutes.get('/', responder((req) => OrdersService.list(req.user!.id)));
 ordersRoutes.post('/', validate(createOrderSchema), responder((req) => OrdersService.create(req.user!.id, req.body), 201));
 ordersRoutes.get('/:id', responder((req) => OrdersService.detail(req.user!.id, req.params.id)));
 ordersRoutes.post(
+  '/:id/pagar',
+  responder((req) => OrdersService.paymentLink(req.user!.id, req.params.id))
+);
+ordersRoutes.post(
   '/:id/pago-simulado',
   validate(simulatedPaymentSchema),
   responder((req) => OrdersService.simulatePayment(req.user!.id, req.params.id, req.body.aprobado))

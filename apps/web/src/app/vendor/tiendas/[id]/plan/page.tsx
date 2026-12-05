@@ -73,10 +73,22 @@ export default function PlanPage({ params }: { params: { id: string } }) {
   const [modal, setModal] = useState<ModalCheckoutModo | null>(null);
 
   useEffect(() => {
+    const pago = new URLSearchParams(window.location.search).get('pago');
+    if (pago === 'aprobado') {
+      setAviso('¡Pago recibido! Cuando Mercado Pago confirme, tu plan queda activo (suele ser inmediato).');
+    } else if (pago === 'pendiente') {
+      setAviso('El pago quedó pendiente en Mercado Pago. Cuando se acredite, activamos el plan.');
+    } else if (pago === 'error') {
+      setError('El pago no se completó. Podés intentar de nuevo.');
+    }
+
     Promise.all([api<Tienda>(`/stores/${params.id}`), api<PlanesTienda>(`/stores/${params.id}/planes`)])
       .then(([t, p]) => {
         setTienda(t);
         setDatos(p);
+        if (pago === 'aprobado' && t.plan && !t.plan.es_gratis) {
+          setAviso('¡Listo! Tu suscripción quedó activa por 31 días.');
+        }
       })
       .catch((e) => setError(e instanceof ApiError ? e.message : 'Error inesperado'));
   }, [params.id]);
@@ -95,12 +107,20 @@ export default function PlanPage({ params }: { params: { id: string } }) {
     );
   }
 
-  async function aplicarPlan(plan: Plan, mensaje: string) {
+  async function aplicarPlan(plan: Plan, mensaje: string, metodo: 'mercadopago' | 'transferencia' = 'mercadopago') {
     setOcupado(plan.id);
     setError(null);
     setAviso(null);
     try {
-      setTienda(await api<Tienda>(`/stores/${params.id}/plan`, { method: 'POST', body: { plan_id: plan.id } }));
+      const r = await api<Tienda & { pago?: string }>(`/stores/${params.id}/plan`, {
+        method: 'POST',
+        body: { plan_id: plan.id, metodo },
+      });
+      if (r.pago) {
+        window.location.href = r.pago;
+        return;
+      }
+      setTienda(r);
       setDatos(await api<PlanesTienda>(`/stores/${params.id}/planes`));
       setAviso(mensaje);
       setModal(null);
@@ -147,7 +167,7 @@ export default function PlanPage({ params }: { params: { id: string } }) {
       metodo === 'mercadopago'
         ? '¡Pago aprobado mediante Mercado Pago! Suscripción activada por 31 días.'
         : '¡Comprobante registrado! Se ha activado tu suscripción por 31 días.';
-    void aplicarPlan(plan, mensaje);
+    void aplicarPlan(plan, mensaje, metodo);
   }
 
   function cancelarSuscripcion() {

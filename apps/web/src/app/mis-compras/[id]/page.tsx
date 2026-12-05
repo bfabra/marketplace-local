@@ -24,18 +24,33 @@ export default function MyOrderPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [recienPagado, setRecienPagado] = useState(false);
+  const [avisoPago, setAvisoPago] = useState<'aprobado' | 'pendiente' | 'error' | null>(null);
+  const [pagando, setPagando] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.replace(`/login?next=/mis-compras/${params.id}`);
   }, [loading, user, router, params.id]);
 
   useEffect(() => {
-    setRecienPagado(new URLSearchParams(window.location.search).get('pago') === 'aprobado');
+    const pago = new URLSearchParams(window.location.search).get('pago');
+    if (pago === 'aprobado' || pago === 'pendiente' || pago === 'error') setAvisoPago(pago);
     api<Pedido>(`/orders/${params.id}`)
       .then(setPedido)
       .catch((e) => setError(e instanceof ApiError ? e.message : 'Error inesperado'));
   }, [params.id]);
+
+  async function irAPagar() {
+    if (!pedido) return;
+    setPagando(true);
+    setError(null);
+    try {
+      const r = await api<{ pago: string }>(`/orders/${pedido.id}/pagar`, { method: 'POST' });
+      window.location.href = r.pago;
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No pudimos iniciar el pago');
+      setPagando(false);
+    }
+  }
 
   if (loading || !user) return <PageSkeleton />;
 
@@ -80,14 +95,20 @@ export default function MyOrderPage({ params }: { params: { id: string } }) {
           </Alert>
         )}
 
-        {recienPagado && pedido.estado_pago === 'aprobado' && (
+        {avisoPago === 'aprobado' && pedido.estado_pago === 'aprobado' && (
           <Alert kind="success">¡Listo! Recibimos tu pago. Cada tienda ya está al tanto de tu pedido.</Alert>
+        )}
+        {avisoPago === 'pendiente' && pedido.estado_pago === 'pendiente' && (
+          <Alert kind="info">El pago quedó pendiente en Mercado Pago. Cuando se acredite, actualizamos el pedido.</Alert>
+        )}
+        {avisoPago === 'error' && pedido.estado_pago === 'pendiente' && (
+          <Alert>El pago no se completó. Podés intentar de nuevo.</Alert>
         )}
         {pedido.estado_pago === 'pendiente' && (
           <div className="cuenta-ticket-pagar">
-            <Link href={`/pago-simulado/${pedido.id}`} className="market-primary-button">
-              Pagar {formatPrice(pedido.total)}
-            </Link>
+            <button type="button" className="market-primary-button" onClick={irAPagar} disabled={pagando}>
+              {pagando ? 'Redirigiendo…' : `Pagar ${formatPrice(pedido.total)}`}
+            </button>
           </div>
         )}
 

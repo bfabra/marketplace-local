@@ -47,4 +47,13 @@ export class StoresController {
       next(error);
     }
   }
+
+  static async startMercadoPagoOAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await StoresService.iniciarOAuthMp(req.user!.id, req.params.id);
+      return res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

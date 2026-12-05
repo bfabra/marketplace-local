@@ -18,6 +18,9 @@ import followingRoutes from './modules/following/following.routes.js';
 import { addressRoutes, ordersRoutes } from './modules/orders/orders.routes.js';
 import salesRoutes from './modules/sales/sales.routes.js';
 import { invitationRoutes, teamRoutes } from './modules/team/team.routes.js';
+import mercadopagoRoutes, { webhookMercadoPago } from './modules/mercadopago/mercadopago.routes.js';
+import { mpOAuthConfigurado } from './modules/mercadopago/mp-oauth.js';
+import { mpPagosConfigurado } from './modules/mercadopago/mp-payments.js';
 import { UPLOADS_DIR, usaStorageRemoto } from './common/utils/images.js';
 import { correoDisponible } from './common/utils/correo.js';
 
@@ -59,6 +62,8 @@ app.get('/api/opciones', (_req, res) => {
     googleClientId: env.GOOGLE_CLIENT_ID ?? null,
     googleMaps: !!env.GOOGLE_MAPS_API_KEY,
     recuperarClave: correoDisponible(),
+    mercadoPagoOAuth: mpOAuthConfigurado(),
+    mercadoPagoPagos: mpPagosConfigurado(),
   });
 });
 
@@ -77,6 +82,8 @@ app.use('/api/favorites', favoritesRoutes);
 app.use('/api/seguidos', followingRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/addresses', addressRoutes);
+app.use('/api/mercadopago', mercadopagoRoutes);
+app.use('/api/webhooks/mercadopago', webhookMercadoPago);
 
 // Fotos en disco solo en desarrollo local. En producción van a Supabase Storage.
 if (!usaStorageRemoto()) {

@@ -66,6 +66,20 @@ const envSchema = z
     // Fotos: con ambas vars → Supabase Storage; sin ellas → disco local.
     SUPABASE_URL: opcional,
     SUPABASE_SERVICE_ROLE_KEY: opcional,
+    // Mercado Pago OAuth (vincular cuenta del comercio). Las tres juntas o ninguna.
+    MP_CLIENT_ID: opcional,
+    MP_CLIENT_SECRET: opcional,
+    MP_REDIRECT_URI: opcional,
+    /** Opcional: si falta, se cifra con JWT_SECRET. */
+    MP_TOKEN_SECRET: opcional,
+    /**
+     * Access Token de la aplicación (credenciales de prueba o producción).
+     * Sirve para crear Preferences, consultar pagos y procesar el webhook.
+     * Si el carrito es de una sola tienda con OAuth real, se usa el token del comercio.
+     */
+    MP_ACCESS_TOKEN: opcional,
+    /** Moneda de Preferences (ARS en prod Argentina; COP útil en sandbox Colombia). */
+    MP_CURRENCY: opcional,
   })
   .superRefine((v, ctx) => {
     const url = v.SUPABASE_URL;
@@ -84,6 +98,24 @@ const envSchema = z
           code: z.ZodIssueCode.custom,
           message: 'SUPABASE_URL no es una URL válida',
           path: ['SUPABASE_URL'],
+        });
+      }
+    }
+    const mp = [v.MP_CLIENT_ID, v.MP_CLIENT_SECRET, v.MP_REDIRECT_URI].filter(Boolean).length;
+    if (mp > 0 && mp < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Definí MP_CLIENT_ID, MP_CLIENT_SECRET y MP_REDIRECT_URI juntas (o ninguna). Ver docs/MERCADO_PAGO.md',
+      });
+    }
+    if (v.MP_REDIRECT_URI) {
+      try {
+        new URL(v.MP_REDIRECT_URI);
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'MP_REDIRECT_URI no es una URL válida',
+          path: ['MP_REDIRECT_URI'],
         });
       }
     }
