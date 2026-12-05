@@ -80,6 +80,11 @@ const envSchema = z
     MP_ACCESS_TOKEN: opcional,
     /** Moneda de Preferences (ARS en prod Argentina; COP útil en sandbox Colombia). */
     MP_CURRENCY: opcional,
+    /**
+     * Si es "true"/"1", usa sandbox_init_point aunque NODE_ENV=production.
+     * Obligatorio en Render cuando el Access Token es de **prueba**.
+     */
+    MP_SANDBOX: opcional,
   })
   .superRefine((v, ctx) => {
     const url = v.SUPABASE_URL;

@@ -236,9 +236,12 @@ En local, para recibir webhooks necesitás un túnel HTTPS (ngrok / Cloudflare T
 
 - éxito / pendiente / fallo → `/vendor/tiendas/{id}/plan?pago=…`
 
-### Variable útil en sandbox (p. ej. Colombia)
+### Variables útiles en sandbox (p. ej. Colombia / Render de prueba)
 
 ```env
-MP_CURRENCY=COP   # default ARS (producción Argentina)
+MP_CURRENCY=COP      # default ARS (producción Argentina)
+MP_SANDBOX=true      # usa sandbox_init_point aunque NODE_ENV=production
 ```
+
+Sin `MP_SANDBOX=true` en Render, MP suele mostrar *«Una de las partes … es de prueba»* si el token es de prueba pero se abre el checkout de producción. Pagá siempre con una **cuenta comprador de prueba**, no con tu usuario real de Mercado Pago.
 

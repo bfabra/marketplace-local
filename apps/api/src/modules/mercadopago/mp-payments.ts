@@ -266,8 +266,11 @@ async function postPreference(
       502
     );
   }
-  const url =
-    env.NODE_ENV !== 'production' && data.sandbox_init_point ? data.sandbox_init_point : data.init_point;
+  // Credenciales de prueba + init_point de prod → error MP "una de las partes es de prueba".
+  const sandboxFlag = /^(1|true|yes)$/i.test(env.MP_SANDBOX ?? '');
+  const usarSandbox =
+    Boolean(data.sandbox_init_point) && (sandboxFlag || env.NODE_ENV !== 'production');
+  const url = usarSandbox ? data.sandbox_init_point! : data.init_point;
   return { init_point: url, sandbox_init_point: data.sandbox_init_point };
 }
 
