@@ -131,8 +131,10 @@ export default function StoreOrdersPage({ params }: { params: { id: string } }) 
   }
 
   function clicEstado(venta: Venta, boton: BotonEstadoMaqueta) {
-    if (bucketEstadoPedido(venta.estado) === boton) return;
     const destino = estadoDestinoMaqueta(boton, venta.modalidad);
+    // El badge «Por preparar» agrupa pago_confirmado y en_preparacion: si ya está
+    // en el destino exacto, no reenviar; si solo está pago_confirmado, sí pasar a preparar.
+    if (venta.estado === destino) return;
     if (boton === 'entregado') {
       setArchivar(venta);
       return;
