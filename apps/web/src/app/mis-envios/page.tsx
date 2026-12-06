@@ -123,9 +123,23 @@ export default function MisEnviosPage() {
 
   useEffect(() => {
     if (!user) return;
-    api<ResumenPedido[]>('/orders')
-      .then(setPedidos)
-      .catch((e) => setError(e instanceof ApiError ? e.message : 'Error inesperado'));
+    let vivo = true;
+    const cargar = () => {
+      api<ResumenPedido[]>('/orders')
+        .then((lista) => {
+          if (vivo) setPedidos(lista);
+        })
+        .catch((e) => {
+          if (vivo) setError(e instanceof ApiError ? e.message : 'Error inesperado');
+        });
+    };
+    cargar();
+    const onFocus = () => cargar();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      vivo = false;
+      window.removeEventListener('focus', onFocus);
+    };
   }, [user]);
 
   const activos = useMemo(() => {
@@ -206,8 +220,11 @@ export default function MisEnviosPage() {
           {activos.map((envio) => {
             const detalle = detalles[envio.pedidoId];
             const parte = detalle?.partes[envio.parteIdx];
-            const pasos = envio.modalidad === 'retiro_en_local' ? PASOS_RETIRO : PASOS_ENTREGA;
-            const actual = pasoActual(envio.estado, envio.modalidad);
+            // Preferir el detalle fresco: el resumen de /orders puede quedar desfasado.
+            const estado = parte?.estado ?? envio.estado;
+            const modalidad = parte?.modalidad ?? envio.modalidad;
+            const pasos = modalidad === 'retiro_en_local' ? PASOS_RETIRO : PASOS_ENTREGA;
+            const actual = pasoActual(estado, modalidad);
             const producto =
               parte?.items.map((i) => i.nombre).join(', ') ||
               (detalle
@@ -235,9 +252,9 @@ export default function MisEnviosPage() {
                   <ol className="cuenta-envio-timeline" aria-label="Línea de tiempo del envío">
                     {pasos.map((paso, idx) => {
                       const step = idx + 1;
-                      const hecho = step < actual || (envio.estado === 'entregado' && step <= actual);
-                      const corriente = envio.estado !== 'entregado' && step === actual;
-                      const completo = envio.estado === 'entregado' && step === 4;
+                      const hecho = step < actual || (estado === 'entregado' && step <= actual);
+                      const corriente = estado !== 'entregado' && step === actual;
+                      const completo = estado === 'entregado' && step === 4;
                       return (
                         <li
                           key={paso.label}
@@ -252,9 +269,7 @@ export default function MisEnviosPage() {
                           <div>
                             <strong>{paso.label}</strong>
                             <span>
-                              {corriente || completo
-                                ? descActual(envio.estado, envio.modalidad)
-                                : paso.desc}
+                              {corriente || completo ? descActual(estado, modalidad) : paso.desc}
                             </span>
                           </div>
                         </li>

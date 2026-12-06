@@ -34,9 +34,24 @@ export default function MyOrderPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     const pago = new URLSearchParams(window.location.search).get('pago');
     if (pago === 'aprobado' || pago === 'pendiente' || pago === 'error') setAvisoPago(pago);
-    api<Pedido>(`/orders/${params.id}`)
-      .then(setPedido)
-      .catch((e) => setError(e instanceof ApiError ? e.message : 'Error inesperado'));
+
+    let vivo = true;
+    const cargar = () => {
+      api<Pedido>(`/orders/${params.id}`)
+        .then((p) => {
+          if (vivo) setPedido(p);
+        })
+        .catch((e) => {
+          if (vivo) setError(e instanceof ApiError ? e.message : 'Error inesperado');
+        });
+    };
+    cargar();
+    const onFocus = () => cargar();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      vivo = false;
+      window.removeEventListener('focus', onFocus);
+    };
   }, [params.id]);
 
   async function irAPagar() {
