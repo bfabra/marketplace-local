@@ -266,7 +266,7 @@
       name: 'Plan Gratuito',
       price: 0,
       maxStores: 1,
-      maxProducts: 25
+      maxProducts: 3
     },
     standard: {
       id: 'standard',

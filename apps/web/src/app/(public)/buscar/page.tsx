@@ -10,7 +10,6 @@ import { BRAND_NAME } from '@/components/layout/logo';
 import { Icon } from '@/components/ui/icon';
 import { MarketStoreCard } from '@/components/catalog/market-store-card';
 import { MarketProductCard } from '@/components/catalog/market-product-card';
-import { ProductoModal } from '@/components/catalog/producto-modal';
 
 type Tipo = 'todo' | 'tiendas' | 'productos';
 const ESPERA_MS = 350;
@@ -27,7 +26,6 @@ function Resultados() {
   const [productos, setProductos] = useState<ResultadosBusqueda | null>(null);
   const [error, setError] = useState(false);
   const [tipo, setTipo] = useState<Tipo>('todo');
-  const [abierto, setAbierto] = useState<{ tienda: string; producto: string } | null>(null);
 
   const q = params.get('q')?.trim() ?? '';
   const categoriaId = params.get('categoria');
@@ -207,12 +205,7 @@ function Resultados() {
               </div>
               <div className="product-grid">
                 {productos!.productos.map((p) => (
-                  <MarketProductCard
-                    key={p.id}
-                    producto={p}
-                    tiendaSlug={p.tienda!.slug}
-                    onAbrir={() => setAbierto({ tienda: p.tienda!.slug, producto: p.slug })}
-                  />
+                  <MarketProductCard key={p.id} producto={p} tiendaSlug={p.tienda!.slug} />
                 ))}
               </div>
               {productos!.paginas > 1 && (
@@ -239,15 +232,6 @@ function Resultados() {
             </section>
           )}
         </>
-      )}
-
-      {abierto && (
-        <ProductoModal
-          tiendaSlug={abierto.tienda}
-          productoSlug={abierto.producto}
-          onCerrar={() => setAbierto(null)}
-          conTienda
-        />
       )}
     </div>
   );

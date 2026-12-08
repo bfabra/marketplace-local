@@ -114,7 +114,13 @@ export default function CartPage() {
                       <span className="cart-store-label">Comercio local</span>
                       <Link href={`/tiendas/${t.slug}`}>{t.nombre}</Link>
                     </div>
-                    <span className="cart-store-envio">Envío a domicilio</span>
+                    <span className="cart-store-envio">
+                      {envioEstimado === 0 && envioConocido
+                        ? 'Envío sin costo'
+                        : envioConocido && carrito.tiendas.length === 1
+                          ? `Envío: ${formatPrice(envioEstimado!)}`
+                          : 'Envío unificado'}
+                    </span>
                   </header>
                   <ul>
                     {t.items.map((i) => (
@@ -145,7 +151,11 @@ export default function CartPage() {
                   <dd>{formatPrice(carrito.subtotal)}</dd>
                 </div>
                 <div>
-                  <dt>Envío a domicilio (un solo costo):</dt>
+                  <dt>
+                    Envío unificado (
+                    {plural(carrito.tiendas.length, 'comercio', 'comercios')}
+                    ):
+                  </dt>
                   <dd>
                     {envioEstimado === undefined && user ? (
                       <span className="cart-summary-muted">…</span>
@@ -182,7 +192,7 @@ export default function CartPage() {
               )}
 
               <div className="cart-summary-seguro">
-                <Icon name="lock" size={15} /> Compra protegida. Al finalizar, coordinaremos la
+                <Icon name="lock" size={14} /> Compra protegida. Al finalizar, coordinaremos la
                 entrega a domicilio en San Juan.
               </div>
             </aside>

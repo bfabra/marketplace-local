@@ -236,12 +236,25 @@ En local, para recibir webhooks necesitás un túnel HTTPS (ngrok / Cloudflare T
 
 - éxito / pendiente / fallo → `/vendor/tiendas/{id}/plan?pago=…`
 
-### Variables útiles en sandbox (p. ej. Colombia / Render de prueba)
+### País del checkout (Colombia vs Argentina)
+
+El `init_point` **lo elige Mercado Pago** según el país de la app / `MP_ACCESS_TOKEN`.  
+No hay un link “genérico”: token de Colombia → `mercadopago.com.co`; token de Argentina → `mercadopago.com.ar`.
+
+| Quién prueba | Dónde | Qué poner |
+|--------------|--------|-----------|
+| Dev en Colombia (local) | `apps/api/.env` | Token de [developers CO](https://www.mercadopago.com.co/developers) + `MP_CURRENCY=COP` |
+| Dev en Argentina (local) | su `.env` local | Token de [developers AR](https://www.mercadopago.com.ar/developers) + `MP_CURRENCY=ARS` (o sin la var) |
+| Deploy piloto / prod San Juan | Render | Credenciales **Argentina** + `MP_CURRENCY=ARS` |
+
+No compartan el mismo `MP_ACCESS_TOKEN` de Colombia en un entorno donde el compañero de AR quiera probar el checkout argentino.
+
+### Variables útiles en sandbox
 
 ```env
-MP_CURRENCY=COP      # default ARS (producción Argentina)
-MP_SANDBOX=true      # usa sandbox_init_point aunque NODE_ENV=production
+MP_CURRENCY=ARS      # default; en sandbox Colombia: COP
+MP_SANDBOX=false     # con credenciales APP_USR de prueba suele ir mejor init_point + comprador de prueba
 ```
 
-Sin `MP_SANDBOX=true` en Render, MP suele mostrar *«Una de las partes … es de prueba»* si el token es de prueba pero se abre el checkout de producción. Pagá siempre con una **cuenta comprador de prueba**, no con tu usuario real de Mercado Pago.
+Pagá siempre con una **cuenta comprador de prueba** del **mismo país** que el token (incógnito si hace falta).
 

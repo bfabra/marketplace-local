@@ -1,8 +1,8 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { ApiError, api, type TelefonoTienda, type TiendaPublica } from '@/lib/api-client';
 import { TIPOS_TELEFONO, enlaceTelefono, verTelefono } from '@/lib/telefonos';
 import { MapaTienda } from '@/components/forms/ubicacion-tienda';
@@ -12,8 +12,7 @@ import { useSeguidos } from '@/hooks/use-seguidos';
 import { useToast } from '@/hooks/use-toast';
 import { iniciales, plural, visualCategoria } from '@/lib/visual';
 import { Icon } from '@/components/ui/icon';
-import { MarketProductCard, enlaceProducto } from '@/components/catalog/market-product-card';
-import { ProductoModal } from '@/components/catalog/producto-modal';
+import { MarketProductCard } from '@/components/catalog/market-product-card';
 import { BRAND_NAME } from '@/components/layout/logo';
 
 type Pestania = 'productos' | 'info' | 'contacto';
@@ -68,7 +67,6 @@ function Seguir({ tienda, onSeguidores }: { tienda: TiendaPublica; onSeguidores:
 }
 
 function Catalogo({ tienda }: { tienda: TiendaPublica }) {
-  const router = useRouter();
   const [busqueda, setBusqueda] = useState('');
   const [categoria, setCategoria] = useState(TODOS);
   const categorias = useMemo(
@@ -127,12 +125,7 @@ function Catalogo({ tienda }: { tienda: TiendaPublica }) {
           {visibles.length > 0 ? (
             <div className="product-grid">
               {visibles.map((p) => (
-                <MarketProductCard
-                  key={p.id}
-                  producto={p}
-                  tiendaSlug={tienda.slug}
-                  onAbrir={() => router.replace(enlaceProducto(tienda.slug, p.slug), { scroll: false })}
-                />
+                <MarketProductCard key={p.id} producto={p} tiendaSlug={tienda.slug} />
               ))}
             </div>
           ) : (
@@ -241,17 +234,7 @@ function Contacto({ tienda }: { tienda: TiendaPublica }) {
 
 /** Perfil de la tienda: copia de la maqueta del diseñador (docs/diseno, #store). */
 export default function PublicStorePage({ params }: { params: { slug: string } }) {
-  return (
-    <Suspense fallback={null}>
-      <PerfilTienda slug={params.slug} />
-    </Suspense>
-  );
-}
-
-/** `?producto=` abre la ficha encima del perfil; Atrás o Cerrar la quitan sin recargar la tienda. */
-function PerfilTienda({ slug }: { slug: string }) {
-  const pathname = usePathname();
-  const productoAbierto = useSearchParams().get('producto');
+  const slug = params.slug;
   const { localidad } = useLocation();
   const [tienda, setTienda] = useState<TiendaPublica | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -349,13 +332,6 @@ function PerfilTienda({ slug }: { slug: string }) {
         {pestania === 'info' && <Informacion tienda={tienda} />}
         {pestania === 'contacto' && <Contacto tienda={tienda} />}
       </div>
-      {productoAbierto && (
-        <ProductoModal
-          tiendaSlug={tienda.slug}
-          productoSlug={productoAbierto}
-          onCerrar={() => window.history.replaceState(null, '', pathname)}
-        />
-      )}
     </>
   );
 }

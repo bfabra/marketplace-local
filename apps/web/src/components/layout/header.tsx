@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
 import { useClickOutside } from '@/hooks/use-click-outside';
@@ -18,11 +18,13 @@ const SECCIONES = [
   { href: '/rubros', label: 'Rubros', activa: (p: string) => p.startsWith('/rubros') },
 ];
 
-/** Popover del carrito en el header (docs/diseno). */
+/** Popover del carrito en el header (docs/diseno mini-cart). */
 function Carrito() {
-  const { carrito } = useCart();
+  const { carrito, cambiar, quitar } = useCart();
   const pathname = usePathname();
+  const router = useRouter();
   const [abierto, setAbierto] = useState(false);
+  const [ocupado, setOcupado] = useState<string | null>(null);
   const contenedor = useRef<HTMLDivElement>(null);
   const cerrar = useCallback(() => setAbierto(false), []);
   useClickOutside(contenedor, abierto, cerrar);
@@ -39,6 +41,21 @@ function Carrito() {
   const lineas = carrito.tiendas.flatMap((t) => t.items);
   const vacio = cantidad === 0;
 
+  async function ajustar(varianteId: string, nuevaCantidad: number) {
+    setOcupado(varianteId);
+    try {
+      if (nuevaCantidad < 1) await quitar(varianteId);
+      else await cambiar(varianteId, nuevaCantidad);
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  function seguirExplorando() {
+    cerrar();
+    router.push('/tiendas');
+  }
+
   return (
     <div ref={contenedor} className="cart-menu">
       <button
@@ -54,7 +71,7 @@ function Carrito() {
       {abierto && (
         <aside className="mini-cart" role="dialog" aria-label="Tu carrito">
           <div className="mini-cart-cabecera">
-            <strong>Tu carrito</strong>
+            <strong>Tu carrito ({cantidad})</strong>
             <button type="button" onClick={cerrar} aria-label="Cerrar carrito">
               <Icon name="x" size={17} />
             </button>
@@ -65,25 +82,55 @@ function Carrito() {
           ) : (
             <>
               <ul className="mini-cart-lista">
-                {lineas.slice(0, 6).map((item) => (
-                  <li key={item.variante_id}>
-                    {item.imagen ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.imagen} alt="" />
-                    ) : (
-                      <span className="mini-cart-sin-foto" aria-hidden="true">
-                        <Icon name="package" size={16} />
-                      </span>
-                    )}
-                    <div>
-                      <strong>{item.nombre}</strong>
-                      <span>
-                        {item.cantidad}× {formatPrice(item.precio)}
-                      </span>
-                    </div>
-                    <em>{formatPrice(item.precio * item.cantidad)}</em>
-                  </li>
-                ))}
+                {lineas.slice(0, 6).map((item) => {
+                  const busy = ocupado === item.variante_id;
+                  return (
+                    <li key={item.variante_id} className={busy ? 'is-ocupada' : undefined}>
+                      {item.imagen ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.imagen} alt="" />
+                      ) : (
+                        <span className="mini-cart-sin-foto" aria-hidden="true">
+                          <Icon name="package" size={16} />
+                        </span>
+                      )}
+                      <div>
+                        <strong>{item.nombre}</strong>
+                        <span>
+                          {formatPrice(item.precio)} c/u
+                        </span>
+                        <div className="mini-cart-qty">
+                          <button
+                            type="button"
+                            disabled={busy || item.cantidad <= 1}
+                            aria-label="Restar uno"
+                            onClick={() => ajustar(item.variante_id, item.cantidad - 1)}
+                          >
+                            −
+                          </button>
+                          <span>{item.cantidad}</span>
+                          <button
+                            type="button"
+                            disabled={busy || item.cantidad >= item.disponibles}
+                            aria-label="Sumar uno"
+                            onClick={() => ajustar(item.variante_id, item.cantidad + 1)}
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            className="mini-cart-eliminar"
+                            disabled={busy}
+                            onClick={() => ajustar(item.variante_id, 0)}
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      </div>
+                      <em>{formatPrice(item.precio * item.cantidad)}</em>
+                    </li>
+                  );
+                })}
               </ul>
               {lineas.length > 6 && <p className="mini-cart-mas">y {lineas.length - 6} más…</p>}
               <div className="mini-cart-subtotal">
@@ -94,7 +141,7 @@ function Carrito() {
                 <Link href="/carrito" className="mini-cart-ir" onClick={cerrar}>
                   Ver carrito completo y pagar
                 </Link>
-                <button type="button" className="mini-cart-seguir" onClick={cerrar}>
+                <button type="button" className="mini-cart-seguir" onClick={seguirExplorando}>
                   Seguir explorando
                 </button>
               </div>

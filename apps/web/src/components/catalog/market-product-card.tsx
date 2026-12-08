@@ -10,21 +10,20 @@ import { formatPrice } from '@/lib/utils';
 import { Icon } from '@/components/ui/icon';
 import { FavoriteButton } from '@/components/ui/favorite-button';
 
+/** Ficha dedicada — maqueta docs/diseno #product. */
 export const enlaceProducto = (tiendaSlug: string, productoSlug: string) =>
-  `/tiendas/${tiendaSlug}?producto=${encodeURIComponent(productoSlug)}`;
+  `/tiendas/${tiendaSlug}/${encodeURIComponent(productoSlug)}`;
 
 /**
  * Tarjeta de producto de la maqueta (Pantallas Cards.product): foto, precio y «+ Agregar».
- * Con `onAbrir` la ficha se abre en el lugar; el enlace sigue sirviendo para otra pestaña.
+ * El clic va a la página de detalle (#product).
  */
 export function MarketProductCard({
   producto,
   tiendaSlug,
-  onAbrir,
 }: {
   producto: TarjetaProducto;
   tiendaSlug: string;
-  onAbrir?: () => void;
 }) {
   const { agregar } = useCart();
   const toast = useToast();
@@ -39,10 +38,9 @@ export function MarketProductCard({
     e.preventDefault();
     e.stopPropagation();
 
-    // Varias variantes: abrir ficha para elegir. Una sola: al carrito directo.
+    // Varias variantes: ir a la ficha para elegir. Una sola: al carrito directo.
     if (!producto.variante_unica) {
-      if (onAbrir) onAbrir();
-      else router.push(href, { scroll: false });
+      router.push(href);
       return;
     }
 
@@ -60,17 +58,7 @@ export function MarketProductCard({
   return (
     <article className="market-product-card">
       <div className="market-product-media">
-        <Link
-          href={href}
-          scroll={false}
-          className="product-image-button"
-          aria-label={`Ver detalle de ${producto.nombre}`}
-          onClick={(e) => {
-            if (!onAbrir || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-            e.preventDefault();
-            onAbrir();
-          }}
-        >
+        <Link href={href} className="product-image-button" aria-label={`Ver detalle de ${producto.nombre}`}>
           {producto.imagen ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={producto.imagen} alt={producto.nombre} loading="lazy" />

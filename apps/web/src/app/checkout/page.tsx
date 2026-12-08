@@ -6,32 +6,38 @@ import { useRouter } from 'next/navigation';
 import { ApiError, api, type Checkout, type Direccion } from '@/lib/api-client';
 import { useCart } from '@/hooks/use-cart';
 import { formatPrice } from '@/lib/utils';
-import { plural } from '@/lib/visual';
+import { PRODUCT_NAME } from '@/components/layout/logo';
 import { Alert } from '@/components/ui/alert';
 import { Icon } from '@/components/ui/icon';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageSkeleton } from '@/components/ui/skeleton';
 import { AddressForm } from '@/components/forms/address-form';
-import { StoreAvatar } from '@/components/catalog/store-avatar';
 import { CheckoutSteps } from '@/components/checkout/checkout-steps';
 
 const textoDireccion = (d: Direccion) =>
-  `${d.calle} ${d.numero}${d.piso_depto ? `, ${d.piso_depto}` : ''} · ${d.localidad.nombre}`;
+  `${d.calle} ${d.numero}${d.piso_depto ? `, ${d.piso_depto}` : ''}, ${d.localidad.nombre}${
+    d.localidad.provincia ? `, ${d.localidad.provincia}` : ''
+  }`;
 
 const elegirDireccion = (lista: Direccion[]) =>
-  (lista.find((d) => d.es_principal && d.costo_envio !== null) ?? lista.find((d) => d.costo_envio !== null))?.id ?? null;
+  (lista.find((d) => d.es_principal && d.costo_envio !== null) ?? lista.find((d) => d.costo_envio !== null))
+    ?.id ?? null;
+
+type Paso = 1 | 2 | 3;
+type MetodoPago = 'mercado-pago' | 'transferencia';
 
 /**
- * Checkout alineado visualmente a la maqueta.
- * Regla de envío: un solo costo por dirección (no por tienda). Pago solo Mercado Pago.
+ * Checkout — maqueta docs/diseno #checkout (wizard Carrito → Entrega → Pago).
+ * Solo envío a domicilio. Formas de pago: Mercado Pago y Transferencia (UI).
  */
 export default function CheckoutPage() {
   const router = useRouter();
   const { listo, recargar } = useCart();
   const [datos, setDatos] = useState<Checkout | null>(null);
-  const [retiro, setRetiro] = useState<Set<string>>(new Set());
+  const [paso, setPaso] = useState<Paso>(1);
   const [direccionId, setDireccionId] = useState<string | null>(null);
   const [nuevaDireccion, setNuevaDireccion] = useState(false);
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>('mercado-pago');
   const [error, setError] = useState<string | null>(null);
   const [pagando, setPagando] = useState(false);
   const cargado = useRef(false);
@@ -50,7 +56,7 @@ export default function CheckoutPage() {
 
   if (error && !datos) {
     return (
-      <div className="market-container market-page">
+      <div className="market-container market-page checkout-page">
         <Alert>{error}</Alert>
       </div>
     );
@@ -60,7 +66,7 @@ export default function CheckoutPage() {
   const { carrito, direcciones } = datos;
   if (carrito.tiendas.length === 0) {
     return (
-      <div className="market-container market-page">
+      <div className="market-container market-page checkout-page">
         <EmptyState
           icono="cart"
           titulo="No tenés productos para comprar"
@@ -76,33 +82,47 @@ export default function CheckoutPage() {
     );
   }
 
-  const conEnvio = carrito.tiendas.filter((t) => !retiro.has(t.id));
   const direccion = direcciones.find((d) => d.id === direccionId);
-  const costoEnvio = conEnvio.length === 0 ? 0 : (direccion?.costo_envio ?? null);
-  const puedePagar = carrito.listo && costoEnvio !== null && !pagando;
-  const faltante = !carrito.listo
-    ? 'Revisá el carrito: hay productos sin stock.'
-    : costoEnvio === null
-      ? 'Elegí o cargá una dirección de entrega.'
-      : null;
+  const costoEnvio = direccion?.costo_envio ?? null;
+  const entregaOk = costoEnvio !== null && !!direccionId;
+  const puedePagar = carrito.listo && entregaOk && paso === 3 && !pagando;
+  const nTiendas = carrito.tiendas.length;
   const total = carrito.subtotal + (costoEnvio ?? 0);
+  const etiquetaMp = datos.pagoSimulado ? 'Mercado Pago (Simulado)' : 'Mercado Pago';
 
-  function alternarRetiro(tiendaId: string, retirar: boolean) {
-    setRetiro((actual) => {
-      const nuevo = new Set(actual);
-      if (retirar) nuevo.add(tiendaId);
-      else nuevo.delete(tiendaId);
-      return nuevo;
-    });
+  function irAEntrega() {
+    setPaso(2);
+  }
+
+  function irAPago() {
+    if (!direccionId) {
+      setError('Elegí o cargá una dirección de entrega en San Juan.');
+      return;
+    }
+    if (costoEnvio === null) {
+      setError(
+        'Todavía no hay envío a esa localidad. Probá Capital u otra localidad con tarifa activa.'
+      );
+      return;
+    }
+    setError(null);
+    setPaso(3);
   }
 
   async function pagar() {
+    if (!direccionId || !puedePagar) return;
+    if (metodoPago === 'transferencia') {
+      setError(
+        'La transferencia bancaria todavía no está habilitada para pedidos. Elegí Mercado Pago para pagar online.'
+      );
+      return;
+    }
     setPagando(true);
     setError(null);
     try {
       const pedido = await api<{ id: string; pago: string }>('/orders', {
         method: 'POST',
-        body: { direccion_id: conEnvio.length ? direccionId : null, tiendas_retiro: Array.from(retiro) },
+        body: { direccion_id: direccionId, tiendas_retiro: [] },
       });
       recargar();
       router.push(pedido.pago);
@@ -119,238 +139,242 @@ export default function CheckoutPage() {
         <span aria-hidden="true">›</span>
         <Link href="/carrito">Carrito</Link>
         <span aria-hidden="true">›</span>
-        <span aria-current="page">Finalizar compra</span>
+        <span aria-current="page">Finalizar Compra</span>
       </nav>
 
-      <CheckoutSteps actual={1} />
+      <CheckoutSteps actual={paso} onSelect={setPaso} />
 
-      <div className="market-page-heading checkout-heading">
-        <h1>Finalizar compra</h1>
-        <p>Completá la entrega en San Juan y aboná con Mercado Pago.</p>
+      <div className="checkout-heading">
+        <h1>Finalizar Compra</h1>
+        <p>Completá los pasos de entrega y pago en San Juan.</p>
       </div>
-
-      {datos.pagoSimulado && (
-        <div className="checkout-demo" role="status">
-          <Icon name="info" size={20} />
-          <div>
-            <strong>Modo demostración</strong>
-            <p>En el siguiente paso simulás si Mercado Pago aprueba o rechaza el pago. No se cobran cargos reales.</p>
-          </div>
-        </div>
-      )}
 
       {!carrito.listo && (
         <Alert>
-          Algunos productos cambiaron de stock o ya no están a la venta. <Link href="/carrito">Revisá el carrito</Link>.
+          Algunos productos cambiaron de stock o ya no están a la venta.{' '}
+          <Link href="/carrito">Revisá el carrito</Link>.
         </Alert>
       )}
 
       <div className="checkout-layout">
         <div className="checkout-main">
-          <section className="checkout-card" aria-labelledby="titulo-entrega">
-            <h2 id="titulo-entrega">
-              <Icon name="truck" size={18} /> 1. Modalidad de entrega
-            </h2>
-            {carrito.tiendas.map((t) => (
-              <fieldset key={t.id} className="fieldset-plain checkout-tienda">
-                <legend>
-                  <StoreAvatar nombre={t.nombre} className="store-avatar-sm" />
-                  <span>
-                    <strong>{t.nombre}</strong>
-                    <span className="muted">
-                      {' '}
-                      · {plural(t.items.reduce((n, i) => n + i.cantidad, 0), 'unidad', 'unidades')} ·{' '}
-                      {formatPrice(t.subtotal)}
-                    </span>
-                  </span>
-                </legend>
-                <div className="opciones-tarjeta">
-                  <label className="opcion-tarjeta">
-                    <input
-                      type="radio"
-                      name={`entrega-${t.id}`}
-                      checked={!retiro.has(t.id)}
-                      onChange={() => alternarRetiro(t.id, false)}
-                    />
-                    <span className="opcion-tarjeta-icono">
-                      <Icon name="truck" size={20} />
-                    </span>
-                    <span className="opcion-tarjeta-texto">
-                      <strong>Envío a domicilio</strong>
-                      <span className="muted">Lo lleva un repartidor de la plataforma.</span>
-                    </span>
-                  </label>
-                  {datos.retiroHabilitado && (
-                    <label className="opcion-tarjeta">
-                      <input
-                        type="radio"
-                        name={`entrega-${t.id}`}
-                        checked={retiro.has(t.id)}
-                        onChange={() => alternarRetiro(t.id, true)}
-                      />
-                      <span className="opcion-tarjeta-icono">
-                        <Icon name="store" size={20} />
+          {/* 1. Carrito */}
+          <section
+            className={`checkout-card${paso === 1 ? ' is-activa' : ''}`}
+            aria-labelledby="titulo-carrito"
+          >
+            <div className="checkout-card-cabecera">
+              <h2 id="titulo-carrito">1. Revisión de Productos en el Carrito</h2>
+              <Link href="/carrito">Modificar carrito ›</Link>
+            </div>
+            <div className="checkout-revisar-tiendas">
+              {carrito.tiendas.map((t) => (
+                <div key={t.id} className="checkout-revisar-tienda">
+                  <strong>
+                    <Icon name="store" size={14} /> {t.nombre}
+                  </strong>
+                  {t.items.map((i) => (
+                    <div key={i.variante_id}>
+                      <span>
+                        {i.cantidad}x {i.nombre}
+                        {i.variante ? ` (${i.variante})` : ''}
                       </span>
-                      <span className="opcion-tarjeta-texto">
-                        <strong>Retiro en el local · Sin costo</strong>
-                        <span className="muted">
-                          {t.direccion}, {t.localidad}
-                        </span>
-                      </span>
-                    </label>
-                  )}
+                      <span>{formatPrice(i.precio * i.cantidad)}</span>
+                    </div>
+                  ))}
                 </div>
-              </fieldset>
-            ))}
-            {conEnvio.length > 1 && (
-              <p className="checkout-aviso">
-                <Icon name="info" size={16} />
-                Los envíos de varias tiendas llegan juntos y pagás un solo costo de envío.
-              </p>
+              ))}
+            </div>
+            {paso === 1 && (
+              <button type="button" className="market-primary-button checkout-continuar" onClick={irAEntrega}>
+                Continuar a Datos de Entrega ›
+              </button>
             )}
           </section>
 
-          {conEnvio.length > 0 && (
-            <section className="checkout-card" aria-labelledby="titulo-direccion">
-              <h2 id="titulo-direccion">
-                <Icon name="pin" size={18} /> 2. Dirección de entrega
-              </h2>
-              {direcciones.length > 0 && (
-                <div className="opciones-tarjeta" role="radiogroup" aria-labelledby="titulo-direccion">
-                  {direcciones.map((d) => (
-                    <label key={d.id} className={`opcion-tarjeta${d.costo_envio === null ? ' is-deshabilitada' : ''}`}>
-                      <input
-                        type="radio"
-                        name="direccion"
-                        checked={direccionId === d.id}
-                        disabled={d.costo_envio === null}
-                        onChange={() => setDireccionId(d.id)}
-                      />
-                      <span className="opcion-tarjeta-icono">
-                        <Icon name="pin" size={20} />
-                      </span>
-                      <span className="opcion-tarjeta-texto">
-                        <strong>{d.alias ?? textoDireccion(d)}</strong>
-                        {d.alias && <span className="muted">{textoDireccion(d)}</span>}
-                        {d.costo_envio === null && (
-                          <span className="field-error">Todavía no hacemos envíos a esta localidad</span>
-                        )}
-                      </span>
-                      {d.costo_envio !== null && (
-                        <span className="opcion-tarjeta-precio">{formatPrice(d.costo_envio)}</span>
-                      )}
-                    </label>
-                  ))}
-                </div>
-              )}
-              {nuevaDireccion ? (
-                <AddressForm
-                  existentes={direcciones.map((d) => d.id)}
-                  onCancel={direcciones.length ? () => setNuevaDireccion(false) : undefined}
-                  onSaved={(lista, nueva) => {
-                    setDatos({ ...datos, direcciones: lista });
-                    setDireccionId(nueva && nueva.costo_envio !== null ? nueva.id : elegirDireccion(lista));
-                    setNuevaDireccion(false);
+          {/* 2. Entrega */}
+          <section
+            className={`checkout-card${paso < 2 ? ' is-bloqueada' : ''}${paso === 2 ? ' is-activa' : ''}`}
+            aria-labelledby="titulo-direccion"
+            aria-disabled={paso < 2}
+          >
+            <h2 id="titulo-direccion">2. Dirección de Entrega en San Juan</h2>
+
+            <div className="checkout-radios" role="radiogroup" aria-labelledby="titulo-direccion">
+              {direcciones.map((d) => (
+                <label
+                  key={d.id}
+                  className={`checkout-radio${direccionId === d.id && !nuevaDireccion ? ' is-on' : ''}${
+                    d.costo_envio === null ? ' is-off' : ''
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="delivery-opt"
+                    checked={direccionId === d.id && !nuevaDireccion}
+                    disabled={paso < 2 || d.costo_envio === null}
+                    onChange={() => {
+                      setDireccionId(d.id);
+                      setNuevaDireccion(false);
+                      setError(null);
+                    }}
+                  />
+                  <span>
+                    <strong>
+                      {d.es_principal || d === direcciones[0]
+                        ? 'Dirección guardada en tu perfil'
+                        : d.alias ?? 'Dirección guardada'}
+                    </strong>
+                    <small>{textoDireccion(d)}</small>
+                    {d.costo_envio === null && (
+                      <em className="field-error">Todavía no hacemos envíos a esta localidad</em>
+                    )}
+                  </span>
+                </label>
+              ))}
+
+              <label className={`checkout-radio${nuevaDireccion ? ' is-on' : ''}`}>
+                <input
+                  type="radio"
+                  name="delivery-opt"
+                  checked={nuevaDireccion || direcciones.length === 0}
+                  disabled={paso < 2}
+                  onChange={() => {
+                    setNuevaDireccion(true);
+                    setDireccionId(null);
                   }}
                 />
-              ) : (
-                <button type="button" className="btn btn-secondary btn-agregar" onClick={() => setNuevaDireccion(true)}>
-                  <Icon name="plus" size={18} /> Agregar otra dirección
-                </button>
-              )}
-            </section>
-          )}
+                <span>
+                  <strong>+ Agregar otra dirección de entrega</strong>
+                  <small>Indicá una ubicación alternativa para este pedido en San Juan.</small>
+                </span>
+              </label>
+            </div>
 
-          <section className="checkout-card" aria-labelledby="titulo-pago">
-            <h2 id="titulo-pago">
-              <Icon name="card" size={18} /> 3. Forma de pago
-            </h2>
-            <label className="opcion-tarjeta checkout-pago-mp">
-              <input type="radio" name="pago" checked readOnly />
-              <span className="opcion-tarjeta-icono">
-                <Icon name="shield" size={20} />
-              </span>
-              <span className="opcion-tarjeta-texto">
-                <strong>Mercado Pago</strong>
-                <span className="muted">Dinero en cuenta, débito o crédito. No guardamos tu tarjeta.</span>
-              </span>
-            </label>
+            {paso >= 2 && (nuevaDireccion || direcciones.length === 0) && (
+              <AddressForm
+                existentes={direcciones.map((d) => d.id)}
+                onCancel={direcciones.length ? () => setNuevaDireccion(false) : undefined}
+                onSaved={(lista, nueva) => {
+                  setDatos({ ...datos, direcciones: lista });
+                  setDireccionId(nueva && nueva.costo_envio !== null ? nueva.id : elegirDireccion(lista));
+                  setNuevaDireccion(false);
+                  setError(null);
+                }}
+              />
+            )}
+
+            {paso === 2 && (
+              <button type="button" className="market-primary-button checkout-continuar" onClick={irAPago}>
+                Continuar a Forma de Pago ›
+              </button>
+            )}
+          </section>
+
+          {/* 3. Pago */}
+          <section
+            className={`checkout-card${paso < 3 ? ' is-bloqueada' : ''}${paso === 3 ? ' is-activa' : ''}`}
+            aria-labelledby="titulo-pago"
+            aria-disabled={paso < 3}
+          >
+            <h2 id="titulo-pago">3. Forma de Pago</h2>
+
+            {nTiendas > 1 && (
+              <p className="checkout-aviso-multi">
+                <strong>Compra multi-tienda ({nTiendas} comercios):</strong> Se procesará mediante
+                pasarela unificada para simplificar la acreditación.
+              </p>
+            )}
+
+            <div className="checkout-radios">
+              <label className={`checkout-radio${metodoPago === 'mercado-pago' ? ' is-on' : ''}`}>
+                <input
+                  type="radio"
+                  name="pay-method"
+                  checked={metodoPago === 'mercado-pago'}
+                  disabled={paso < 3}
+                  onChange={() => {
+                    setMetodoPago('mercado-pago');
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <strong>{etiquetaMp}</strong>
+                  <small>Tarjetas de débito, crédito o dinero en cuenta</small>
+                </span>
+              </label>
+
+              <label className={`checkout-radio${metodoPago === 'transferencia' ? ' is-on' : ''}`}>
+                <input
+                  type="radio"
+                  name="pay-method"
+                  checked={metodoPago === 'transferencia'}
+                  disabled={paso < 3}
+                  onChange={() => {
+                    setMetodoPago('transferencia');
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <strong>Transferencia Bancaria</strong>
+                  <small>Alias / CBU directo del comercio en San Juan</small>
+                </span>
+              </label>
+            </div>
           </section>
         </div>
 
         <aside className="checkout-resumen" aria-label="Resumen de la compra">
-          <h2>Resumen de tu pedido</h2>
+          <h2>Resumen del pedido</h2>
 
-          <div className="checkout-resumen-tiendas">
-            {carrito.tiendas.map((t) => (
-              <div key={t.id} className="checkout-resumen-tienda">
-                <strong>
-                  <Icon name="store" size={13} /> {t.nombre}
-                  {retiro.has(t.id) ? ' · Retiro' : ''}
-                </strong>
-                {t.items.map((i) => (
-                  <div key={i.variante_id}>
-                    <span>
-                      {i.cantidad}× {i.nombre}
-                    </span>
-                    <span>{formatPrice(i.precio * i.cantidad)}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
+          <div className="checkout-resumen-fila">
+            <span>Subtotal productos</span>
+            <strong>{formatPrice(carrito.subtotal)}</strong>
           </div>
-
-          <dl className="checkout-resumen-lineas">
-            <div>
-              <dt>Subtotal productos</dt>
-              <dd>{formatPrice(carrito.subtotal)}</dd>
-            </div>
-            <div>
-              <dt>Envío a domicilio{conEnvio.length > 0 ? ' (un solo costo)' : ''}</dt>
-              <dd>
-                {costoEnvio === null ? (
-                  <span className="muted">Elegí una dirección</span>
-                ) : costoEnvio === 0 ? (
-                  <span className="ok">Sin costo</span>
-                ) : (
-                  formatPrice(costoEnvio)
-                )}
-              </dd>
-            </div>
-            <div className="checkout-resumen-total">
-              <dt>Total a abonar</dt>
-              <dd>{formatPrice(total)}</dd>
-            </div>
-          </dl>
+          <div className="checkout-resumen-fila">
+            <span>
+              Envío ({nTiendas} {nTiendas === 1 ? 'tienda' : 'tiendas'})
+            </span>
+            <strong>
+              {costoEnvio === null ? (
+                <span className="muted">—</span>
+              ) : costoEnvio === 0 ? (
+                'Sin costo'
+              ) : (
+                formatPrice(costoEnvio)
+              )}
+            </strong>
+          </div>
+          <div className="checkout-resumen-total">
+            <span>Total a abonar</span>
+            <strong>{formatPrice(total)}</strong>
+          </div>
 
           {error && <Alert>{error}</Alert>}
 
-          <button type="button" className="market-primary-button checkout-pagar" onClick={pagar} disabled={!puedePagar}>
-            {pagando ? (
-              <>
-                <span className="spinner" /> Preparando el pago…
-              </>
-            ) : (
-              <>
-                <Icon name="lock" size={17} /> Pagar con Mercado Pago
-              </>
-            )}
-          </button>
+          {paso === 3 && puedePagar ? (
+            <button type="button" className="market-primary-button checkout-pagar" onClick={pagar} disabled={pagando}>
+              {pagando ? (
+                <>
+                  <span className="spinner" /> Preparando el pago…
+                </>
+              ) : (
+                <>✓ Confirmar y Pagar</>
+              )}
+            </button>
+          ) : (
+            <button type="button" className="checkout-pagar-bloqueado" disabled>
+              <Icon name="lock" size={15} /> Completá los pasos 1 y 2
+            </button>
+          )}
 
           <Link href="/carrito" className="checkout-volver">
             ← Volver al carrito
           </Link>
 
-          {faltante && <p className="checkout-faltante">{faltante}</p>}
-
-          <ul className="checkout-confianza">
-            <li>
-              <Icon name="shield" size={15} /> Pagás en Mercado Pago: no guardamos tu tarjeta.
-            </li>
-            <li>
-              <Icon name="clock" size={15} /> Reservamos el stock 15 minutos mientras pagás.
-            </li>
-          </ul>
+          <p className="checkout-seguro">
+            <Icon name="lock" size={12} /> Operación segura · {PRODUCT_NAME} San Juan
+          </p>
         </aside>
       </div>
     </div>

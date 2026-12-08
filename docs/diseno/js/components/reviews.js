@@ -105,7 +105,7 @@
           <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; margin-bottom: 16px; display: flex; gap: 10px; align-items: flex-start;">
             <span style="color: #2563eb; font-size: 16px; line-height: 1;">ℹ</span>
             <div style="font-size: 12px; color: #1e40af; line-height: 1.4;">
-              <strong>Verificación de compra requerida:</strong> Solo quienes compraron en este comercio y tienen un pedido <em>entregado o retirado</em> pueden valorarlo. Sin esa compra, el formulario permanece deshabilitado.
+              <strong>Verificación de compra requerida:</strong> Solo los compradores con un pedido efectivamente entregado o retirado pueden calificar este comercio. La votación se habilitará automáticamente cuando la base de datos de pedidos esté conectada.
             </div>
           </div>
 
@@ -289,7 +289,7 @@
             <div style="background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 20px; display: flex; gap: 12px; align-items: flex-start;">
               <span style="font-size: 18px; line-height: 1; color: #09305f;">🔒</span>
               <div style="font-size: 12px; line-height: 1.5; color: #475569;">
-                <strong style="color: #09305f;">Compra verificada obligatoria:</strong> Solo quienes compraron <em>este producto</em> y tienen el pedido <em>entregado o retirado</em> pueden publicar una opinión. Sin esa compra, el formulario permanece deshabilitado.
+                <strong style="color: #09305f;">Compra verificada obligatoria:</strong> Para asegurar opiniones 100% auténticas, solo los usuarios con pedidos efectivamente entregados o retirados de este producto pueden calificar. La publicación se habilitará automáticamente al completarse la conexión con la base de datos real de Supabase.
               </div>
             </div>
 

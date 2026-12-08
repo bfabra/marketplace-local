@@ -311,7 +311,7 @@ function TarjetaOferta({ producto }: { producto: TarjetaProducto }) {
   const pct = descuento(producto.precio, producto.precio_oferta);
   if (!producto.tienda) return null;
   return (
-    <Link href={enlaceProducto(producto.tienda.slug, producto.slug)} className="home-oferta-card" scroll={false}>
+    <Link href={enlaceProducto(producto.tienda.slug, producto.slug)} className="home-oferta-card">
       {pct != null && <span className="home-oferta-badge">{pct}% OFF</span>}
       <div className="home-oferta-foto">
         {producto.imagen ? (

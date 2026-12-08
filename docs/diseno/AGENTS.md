@@ -50,52 +50,24 @@ Ubicadas en la carpeta principal del proyecto (`../` respecto al workspace o en 
 - Evitar diseños genéricos, layouts planos sin contraste o imitaciones de marketplaces masivos sin calidez local.
 
 ### 3.2. Paleta Cromática Oficial
-Fuente de verdad: `css/tokens.css` (maqueta Figma Make vigente).
-- **Azul marino / Primario**:
-  - Base: `#09305f` (`--primary`)
-  - Hover: `#06264c` · Soft: `#e9f0f7` · Deep: `#061f3b`
+Inspirada en las referencias de marca y los activos vectoriales:
+- **Verde Petróleo / Verde Profundo (Primario)**:
+  - Base: `#1c4f4f`
+  - Oscuro / Deep: `#0f2d2d`
+  - Acentos oscuros: `#09305f` (azul marino petróleo presente en los isotipos y logotipos oficiales)
 - **Naranja Vibrante / Acento Comercial**:
-  - Acento: `#fd6910` (`--accent`) · Soft: `#fff0e7` · Light: `#ffc49c`
+  - Acento principal: `#fd6910` (color oficial de la marca para CTAs de impacto, insignias y estados destacados)
+  - Variantes cálidas: `#ff7a29`, `#f05a00`
 - **Neutros y Fondos**:
-  - Superficie: `#ffffff` · Canvas: `#f7f9fb` · Canvas deep: `#edf1f5`
-  - Texto: `#14283e` · Muted: `#687788` · Borde: `#dbe3eb`
+  - Blanco puro: `#ffffff`
+  - Grises cálidos / Superficies: `#f8fafc`, `#f1f5f9`, `#e2e8f0`
+  - Textos de alto contraste: `#0f172a`, `#1e293b`, `#334155`
+  - Textos secundarios / bordes: `#64748b`, `#94a3b8`
 
 ### 3.3. Tipografía
-- **UI completa (titulares y cuerpo)**: `Manrope` (`--font-sans` en `css/tokens.css`), pesos 400–800.
-- Tamaños e interlineados: variables `--fs-*` en `css/tokens.css`.
-
-### 3.4. Regla de negocio — envío (app real vs maqueta demo)
-- En la **app** (`apps/web` + API) el envío a domicilio es **un solo costo por dirección/localidad** al finalizar la compra, aunque el pedido incluya varias tiendas.
-- La maqueta demo a veces muestra `$2.999 × tienda` o un precio fijo promocional: **no copiar esa regla a la UI de producción**.
-- Copy permitido: “envío único / un solo costo por dirección”, “se calcula al finalizar”, o el monto real de la tarifa de la localidad del comprador.
-
-### 3.5. CTA “Convertirme en Comercio”
-Decisión (open point de `Leemeee.txt`):
-- El alta de comercio **no** obliga desde el registro: la cuenta nace como comprador.
-- CTA visible en: menú de usuario (clientes), sidebar de Mi cuenta, pie “Sumá tu comercio”, y pantalla de éxito de registro (opción secundaria).
-- Destino: `/vendor/nueva-tienda`.
-
-### 3.6. Prestigio de tienda y reseñas de producto (obligatorio)
-Fuente: `js/components/reviews.js`, `types/review.ts`, fichas `#store` / `#product` / `#profile` (ticket).
-
-| Qué | Quién lo ve | Quién puede escribir |
-|-----|-------------|----------------------|
-| **Prestigio de la tienda** (badge estrellas + promedio) | Público (cards, ficha tienda, “Vendido por”, panel) | — |
-| **Valorar atención del comercio** (1–5 + comentario opcional) | — | Solo quien **compró a esa tienda** y el pedido está **entregado o retirado** |
-| **Opinar / comentar un producto** (estrellas + texto; fotos/video opcionales) | Público (listado de reseñas) | Solo quien **compró ese producto** y el pedido está **entregado o retirado** |
-
-Reglas adicionales (contrato `types/review.ts`):
-1. **1 valoración por comercio** y **1 reseña por producto** (editables).
-2. Badge “Compra verificada” en cada reseña publicada.
-3. **Prohibida la autovaloración** (dueño o equipo de la misma tienda).
-4. Sin compra verificada: el formulario se muestra **deshabilitado** con el aviso (no se oculta la sección).
-5. En la app real todavía no hay API/tablas: UI vacía o botones “Próximamente”; al implementar backend, estas reglas son no negociables.
-
-### 3.7. Límites de planes (productos / empleados)
-- Los límites viven en `planes.max_productos` y `planes.max_empleados` (null = ilimitado).
-- Valor inicial del **Plan Gratuito**: **25 productos** publicados por tienda.
-- **Parametrizable**: el superadmin los cambia en **Admin → Suscripciones → Planes** (sin redeploy). Bajar un límite pausa al instante lo que sobra.
-- La maqueta (`merchant.js`) muestra los mismos números de referencia; la app lee siempre el valor de la base.
+- **Titulares y logotipos**: `Plus Jakarta Sans`, con pesos semibold (600), bold (700) y extra-bold (800).
+- **Cuerpo de texto, UI e interfaz**: `Inter`, con pesos light (300), regular (400), medium (500) y semibold (600).
+- Tamaños, interlineados y jerarquías estandarizados mediante variables CSS en `css/tokens.css`.
 
 ---
 
@@ -134,19 +106,26 @@ Se verificó el 100% de los archivos originales sin alteración de sus vectores 
 
 ## 5. Arquitectura Técnica y Buenas Prácticas
 
-### 5.0. Dos capas (no confundir)
-1. **App de producción**: monorepo Next.js 14 (`apps/web`) + API Express/Prisma (`apps/api`). Tipografía **Manrope**, primario **`#09305f`**, acento **`#fd6910`** (tokens en `apps/web/src/app/globals.css`).
-2. **Maqueta de diseño** (esta carpeta `docs/diseno`): SPA vanilla cargada por `index.html`. Sirve de **referencia visual y de flujos**; no es el runtime de producción.
-
-### 5.1. Estructura de la maqueta (referencia)
-SPA **Vanilla HTML5 + CSS3 + JS ES6** solo como mockup interactivo:
-- `index.html`: Shell y scripts vigentes (ver lista de `<script>` — **no** incluye login.js / register.js / merchant/*).
-- `css/tokens.css`: Design System — Manrope, `#09305f`, `#fd6910`.
-- `css/animations.css`: `page-enter`, `fadeInUp`, `scaleIn`.
-- `js/pages/auth.js`: `#login` / `#signup` (vigente).
-- `js/pages/merchant.js`: `#merchant-panel` (vigente).
-- `js/pages/profile.js`: `#profile` (vigente).
-- **Legacy**: ver `LEGACY.md` (login.js, register.js, orders.js, merchant/*.js, etc.).
+### 5.1. Estructura del Código
+El proyecto utiliza una arquitectura limpia basada en **Vanilla HTML5, CSS3 modular y JavaScript ES6+ moderno**:
+- `index.html`: Shell principal y montaje de componentes de layout (`#app`, `#toast-container`).
+- `css/`:
+  - `tokens.css`: Variables CSS del Design System (colores, sombras, radios, tipografías, espaciados).
+  - `base.css`: Reset, normalización y estilos base de elementos nativos.
+  - `components.css`: Estilos reutilizables para botones, badges, inputs, tarjetas, modales y toasts.
+  - `layout.css`: Header, footer, navbar móvil, sidebar de comerciante y contenedores de grilla.
+  - `pages.css`: Estilos específicos de cada vista.
+  - `animations.css`: Transiciones y microinteracciones fluidas.
+- `js/`:
+  - `router.js`: Enrutador cliente SPA con soporte para parámetros dinámicos (e.g. `/comercio/:id`), eventos hooks de navegación y preservación de scroll.
+  - `store.js`: Manejo de estado reactivo liviano con persistencia en `localStorage` (carrito, usuario actual, preferencias).
+  - `utils.js`: Funciones auxiliares para formato de moneda argentina (`Intl.NumberFormat` con ARS), formateo de fechas locales, validaciones y datos de prueba realistas.
+  - `components/`: Componentes modulares (`header.js`, `footer.js`, `sidebar.js`, `cards.js`, `modals.js`, `toast.js`).
+  - `pages/`: Controladores de vista desacoplados:
+    - Vistas de Marketplace: `home.js`, `category.js`, `store.js`, `product.js`.
+    - Vistas de Cliente: `cart.js`, `checkout.js`, `orders.js`, `profile.js`.
+    - Vistas de Autenticación: `login.js`, `register.js`.
+    - Vistas de Comerciante: `merchant/dashboard.js`, `merchant/products.js`, `merchant/orders.js`, `merchant/settings.js`.
 
 ### 5.2. Separación de Dominios
 Mantener estricta separación de responsabilidades y layouts entre:

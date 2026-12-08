@@ -4,8 +4,6 @@ export type PlanTier = 'free' | 'standard' | 'pro';
  * Plan de suscripción comercial.
  * IMPORTANTE: Cada comercio tiene su propia suscripción independiente.
  * Los límites de productos y sucursales se aplican por comercio individual, NO globalmente al propietario.
- * En producción, maxProductsPerStore lo define el superadmin (Admin → Suscripciones → Planes).
- * Referencia inicial del Plan Gratuito: 25 productos.
  */
 export interface SubscriptionPlan {
   id: PlanTier;

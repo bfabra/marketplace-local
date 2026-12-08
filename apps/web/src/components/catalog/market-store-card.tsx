@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiError, type TiendaResumen } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
@@ -11,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { visualCategoria } from '@/lib/visual';
 import { Icon } from '@/components/ui/icon';
 
-/** Guardar = seguir la tienda. Sin sesión lleva a ingresar. */
+/** Guardar = seguir la tienda. stopPropagation para no abrir la ficha. */
 function Guardar({ tienda }: { tienda: TiendaResumen }) {
   const { user } = useAuth();
   const { ids, alternar } = useSeguidos();
@@ -22,7 +21,9 @@ function Guardar({ tienda }: { tienda: TiendaResumen }) {
   const propia = !!user?.tiendas.some((t) => t.id === tienda.id);
   if (propia) return null;
 
-  async function alClic() {
+  async function alClic(e: MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
     if (!user) {
       router.push(`/login?next=${encodeURIComponent(`/tiendas/${tienda.slug}`)}`);
       return;
@@ -31,8 +32,8 @@ function Guardar({ tienda }: { tienda: TiendaResumen }) {
     try {
       const ahora = await alternar(tienda.id);
       toast({ titulo: ahora ? `Guardaste ${tienda.nombre}` : `Quitaste ${tienda.nombre} de tus tiendas` });
-    } catch (e) {
-      toast({ titulo: e instanceof ApiError ? e.message : 'No pudimos actualizar', tipo: 'error' });
+    } catch (err) {
+      toast({ titulo: err instanceof ApiError ? err.message : 'No pudimos actualizar', tipo: 'error' });
     } finally {
       setOcupado(false);
     }
@@ -41,18 +42,20 @@ function Guardar({ tienda }: { tienda: TiendaResumen }) {
   return (
     <button
       type="button"
-      className={guardada ? 'saved' : undefined}
+      className={`market-store-fav${guardada ? ' saved' : ''}`}
       aria-pressed={guardada}
       aria-label={`${guardada ? 'Quitar de guardados' : 'Guardar'} ${tienda.nombre}`}
       disabled={ocupado}
       onClick={alClic}
+      onMouseDown={(e: MouseEvent) => e.stopPropagation()}
+      onKeyDown={(e: KeyboardEvent) => e.stopPropagation()}
     >
       <Icon name="heart" size={15} />
     </button>
   );
 }
 
-/** Tarjeta de tienda de la maqueta (docs/diseno, Cards.store). */
+/** Tarjeta de tienda — click en cualquier parte → tienda; corazón aparte (sin capa que lo tape). */
 export function MarketStoreCard({
   tienda,
   foto,
@@ -62,14 +65,33 @@ export function MarketStoreCard({
   foto?: string;
   compact?: boolean;
 }) {
+  const router = useRouter();
   const { localidades } = useLocation();
   const provincia = localidades.find((l) => l.id === tienda.localidad_id)?.provincia;
   const visual = visualCategoria(tienda.rubro?.slug);
-  // Sin portada propia, se muestra una foto de sus productos.
   const imagen = tienda.portada ?? foto;
+  const href = `/tiendas/${tienda.slug}`;
+
+  function irATienda() {
+    router.push(href);
+  }
+
+  function alTeclado(e: KeyboardEvent<HTMLElement>) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      irATienda();
+    }
+  }
 
   return (
-    <article className={`market-store-card${compact ? ' compact' : ''}`}>
+    <article
+      className={`market-store-card${compact ? ' compact' : ''}`}
+      role="link"
+      tabIndex={0}
+      aria-label={`Ver tienda ${tienda.nombre}`}
+      onClick={irATienda}
+      onKeyDown={alTeclado}
+    >
       <div className="market-store-image">
         {imagen ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -79,7 +101,7 @@ export function MarketStoreCard({
             <Icon name={visual.icono} size={compact ? 34 : 46} strokeWidth={1.4} />
           </div>
         )}
-        {tienda.nueva && <span>NUEVO</span>}
+        {tienda.nueva && <span className="market-store-nuevo">NUEVO</span>}
         <Guardar tienda={tienda} />
       </div>
       <div className="market-store-copy">
@@ -89,9 +111,9 @@ export function MarketStoreCard({
           <Icon name="pin" size={13} /> {tienda.localidad}
           {provincia && provincia !== tienda.localidad ? `, ${provincia}` : ''}
         </p>
-        <Link href={`/tiendas/${tienda.slug}`}>
+        <span className="market-store-ver">
           Ver tienda <Icon name="chevron-right" size={14} />
-        </Link>
+        </span>
       </div>
     </article>
   );

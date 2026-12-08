@@ -65,6 +65,33 @@ function tokenPlataforma(): string {
   return env.MP_ACCESS_TOKEN.trim();
 }
 
+/** ¿La web es localhost? MP no acepta auto_return con back_urls locales. */
+function origenWebEsLocal(web: string) {
+  try {
+    const host = new URL(web).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * back_urls de vuelta al marketplace + auto_return solo si la URL es pública.
+ * En local: sin auto_return (evita "auto_return invalid. back_url.success must be defined").
+ */
+function urlsVueltaPago(vueltaBase: string): Record<string, unknown> {
+  const base = vueltaBase.replace(/\/$/, '');
+  const back_urls = {
+    success: `${base}?pago=aprobado`,
+    pending: `${base}?pago=pendiente`,
+    failure: `${base}?pago=error`,
+  };
+  if (origenWebEsLocal(env.WEB_ORIGIN)) {
+    return { back_urls };
+  }
+  return { back_urls, auto_return: 'approved' as const };
+}
+
 type PedidoPago = {
   id: string;
   numero: number;
@@ -200,12 +227,7 @@ export async function crearPreferenciaPedido(pedidoId: string): Promise<{ init_p
       },
     ],
     external_reference: pedido.id,
-    back_urls: {
-      success: `${vuelta}?pago=aprobado`,
-      pending: `${vuelta}?pago=pendiente`,
-      failure: `${vuelta}?pago=error`,
-    },
-    auto_return: 'approved' as const,
+    ...urlsVueltaPago(vuelta),
     statement_descriptor: 'COMPRALOCAL',
   };
   if (api) body.notification_url = `${api}/api/webhooks/mercadopago`;
@@ -244,12 +266,7 @@ export async function crearPreferenciaPlan(input: {
       },
     ],
     external_reference: `${PREF_PLAN}${input.userId}:${input.tiendaId}:${input.planId}`,
-    back_urls: {
-      success: `${vuelta}?pago=aprobado`,
-      pending: `${vuelta}?pago=pendiente`,
-      failure: `${vuelta}?pago=error`,
-    },
-    auto_return: 'approved' as const,
+    ...urlsVueltaPago(vuelta),
     statement_descriptor: 'COMPRALOCAL',
   };
   if (api) body.notification_url = `${api}/api/webhooks/mercadopago`;

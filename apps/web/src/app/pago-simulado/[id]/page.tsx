@@ -61,7 +61,7 @@ export default function SimulatedPaymentPage({ params }: { params: { id: string 
 
   return (
     <div className="stack-lg">
-      <CheckoutSteps actual={2} />
+      <CheckoutSteps actual={3} />
       <section className="card form stack pago-simulado">
         <span className="badge badge-pendiente">Mercado Pago simulado · solo desarrollo</span>
         <h1>Pagar pedido #{pedido.numero}</h1>
