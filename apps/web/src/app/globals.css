@@ -3844,7 +3844,7 @@ pre {
   background: var(--bg, #f8fafc);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.875rem;
 }
 
 .compra-meta {
@@ -3865,6 +3865,84 @@ pre {
   font-size: 1.375rem;
   font-weight: 800;
   line-height: 1.2;
+}
+
+/* Variantes (talle / color): compactas, sin cajas fieldset */
+.product-variantes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.product-variante {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.product-variante-label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.product-variante-label span {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.compra-panel .chips {
+  gap: 0.4rem;
+}
+
+.compra-panel .chip {
+  min-width: 2.5rem;
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+}
+
+.compra-panel .chip[aria-pressed='true'] {
+  background: var(--navy, #09305f);
+  border-color: var(--navy, #09305f);
+  color: #fff;
+}
+
+.product-cantidad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.compra-panel .stepper,
+.compra-panel .stepper-sm {
+  width: fit-content;
+  max-width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+}
+
+.compra-panel .stepper button,
+.compra-panel .stepper-sm button {
+  width: 36px;
+}
+
+.compra-panel .stepper input,
+.compra-panel .stepper-sm input {
+  width: 40px;
+  font-size: 0.875rem;
 }
 
 .product-price-block {
@@ -3942,7 +4020,9 @@ pre {
 
 .compra-vendedor {
   border-top: 1px solid var(--border);
+  margin-top: 0.25rem;
   padding-top: 1rem;
+  padding-bottom: 0.15rem;
   display: flex;
   flex-direction: column;
   gap: 0.15rem;

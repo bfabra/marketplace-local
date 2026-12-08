@@ -362,37 +362,50 @@ export default function PublicProductPage({ params }: { params: { slug: string; 
               <p>Un solo costo por dirección en San Juan.</p>
             </div>
 
-            {producto.opcionesVariante.map((a) => (
-              <fieldset key={a.id} className="opciones">
-                <legend>
-                  {a.nombre}
-                  {seleccion[a.id] && (
-                    <span>: {a.opciones.find((o) => o.id === seleccion[a.id])?.valor}</span>
-                  )}
-                </legend>
-                <div className="chips">
-                  {a.opciones.map((o) => {
-                    const disponible = producto.variantes.some((v) =>
-                      coincide(v, { ...seleccion, [a.id]: o.id })
-                    );
-                    return (
-                      <button
-                        key={o.id}
-                        type="button"
-                        className={`chip${disponible ? '' : ' chip-tenue'}`}
-                        aria-pressed={seleccion[a.id] === o.id}
-                        onClick={() => elegir(a.id, o.id)}
-                      >
-                        {o.valor}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            ))}
+            {producto.opcionesVariante.length > 0 && (
+              <div className="product-variantes">
+                {producto.opcionesVariante.map((a) => (
+                  <div key={a.id} className="product-variante" role="group" aria-label={a.nombre}>
+                    <p className="product-variante-label">
+                      {a.nombre}
+                      {seleccion[a.id] && (
+                        <span>: {a.opciones.find((o) => o.id === seleccion[a.id])?.valor}</span>
+                      )}
+                    </p>
+                    <div className="chips">
+                      {a.opciones.map((o) => {
+                        const disponible = producto.variantes.some((v) =>
+                          coincide(v, { ...seleccion, [a.id]: o.id })
+                        );
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            className={`chip${disponible ? '' : ' chip-tenue'}`}
+                            aria-pressed={seleccion[a.id] === o.id}
+                            onClick={() => elegir(a.id, o.id)}
+                          >
+                            {o.valor}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {variante && variante.stock > 0 && (
-              <QuantityStepper valor={cantidad} max={variante.stock} onChange={setCantidad} disabled={agregando} />
+              <div className="product-cantidad">
+                <p className="product-variante-label">Cantidad</p>
+                <QuantityStepper
+                  size="sm"
+                  valor={cantidad}
+                  max={variante.stock}
+                  onChange={setCantidad}
+                  disabled={agregando}
+                />
+              </div>
             )}
 
             <div className="compra-acciones">
